@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Reference UI prototype (source of truth for layout), not app code.
+    "showcase-scout.jsx",
   ]),
 ]);
 

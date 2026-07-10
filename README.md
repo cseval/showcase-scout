@@ -1,36 +1,85 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Showcase Scout
 
-## Getting Started
+Coach evaluation app for Triple Crown Sports showcase events. College coaches pick the team they're watching, add players on the fly (jersey number and/or name), and score them 1–5 on fixed metrics. Evaluations roll up into a director dashboard ranked by average composite, used to pick players for a showcase game.
 
-First, run the development server:
+- Spec: [PRD-showcase-scout.md](PRD-showcase-scout.md)
+- Design tokens: [UI_STYLE_GUIDE.md](UI_STYLE_GUIDE.md)
+- UI prototype (source of truth for layout): [showcase-scout.jsx](showcase-scout.jsx)
+
+## Stack
+
+Next.js (App Router, TypeScript, plain CSS) · Cloud Firestore (offline persistence) · Firebase Auth (passwordless email link) · firebase-admin in Route Handlers · zod · Vercel.
+
+## Setup
+
+### 1. Firebase project
+
+1. Create a project at <https://console.firebase.google.com>.
+2. **Firestore**: create a database (Native mode, production rules).
+3. **Authentication** → Sign-in method → enable **Email/Password**, then enable **Email link (passwordless sign-in)** under it.
+4. Authentication → Settings → **Authorized domains**: add `localhost` and your Vercel domain.
+5. Project settings → General → Your apps → add a **Web app**; copy the config values.
+6. Project settings → Service accounts → **Generate new private key** (used by scripts and API routes).
+
+### 2. Environment
+
+```bash
+cp .env.local.example .env.local
+# fill in the NEXT_PUBLIC_FIREBASE_* values from the web app config
+# fill in FIREBASE_ADMIN_* from the service-account JSON
+# (private_key goes on one line with \n escapes, in quotes)
+```
+
+### 3. Install, deploy rules, seed
+
+```bash
+npm install
+
+# deploy security rules + indexes (requires firebase CLI: npm i -g firebase-tools)
+firebase login
+firebase use <your-project-id>
+firebase deploy --only firestore
+
+# seed the event + 16 teams (idempotent)
+npm run seed
+```
+
+### 4. Run
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open <http://localhost:3000>, sign in with your email (magic link), and you're a coach.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 5. Grant the director role
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The director must sign in to the app once first, then:
 
-## Learn More
+```bash
+npm run set-director -- director@email.com
+```
 
-To learn more about Next.js, take a look at the following resources:
+They pick up the role on next sign-in (or token refresh). The **Director** button then appears in the app bar on the team list.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Deploy (Vercel)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Push to GitHub; import the repo in Vercel (Pro plan for commercial use).
+2. Add every variable from `.env.local` in Vercel → Project → Settings → Environment Variables. Paste `FIREBASE_ADMIN_PRIVATE_KEY` with literal `\n` escapes.
+3. Add the production domain to Firebase Auth authorized domains.
 
-## Deploy on Vercel
+## Scripts
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Command | What it does |
+|---|---|
+| `npm run dev` | Dev server |
+| `npm run build` | Production build |
+| `npm run seed` | Create event doc + 16 teams (skips existing) |
+| `npm run set-director -- <email>` | Set `role: "director"` custom claim |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Notes
+
+- **Offline**: Firestore persistent local cache is enabled; saves succeed locally and sync when connectivity returns. A "Pending sync" badge shows in the app bar while writes are queued.
+- **Privacy**: coaches can only read their own evaluations; the director reads all (enforced by `firestore.rules`).
+- **Merging duplicates**: director dashboard → Merge repoints all evaluations from the duplicate onto the canonical player via `POST /api/merge` (admin SDK, director-only).
+- **CSV export**: `GET /api/export` (director-only), one row per skill score.
