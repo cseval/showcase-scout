@@ -1,17 +1,10 @@
 import { NextResponse } from "next/server";
-import { ACTIVE_EVENT_ID, adminDb, requireDirector } from "@/lib/firebaseAdmin";
+import { ACTIVE_EVENT_ID, adminDb } from "@/lib/firebaseAdmin";
 
 const csvField = (value: unknown): string =>
   `"${String(value ?? "").replace(/"/g, '""')}"`;
 
-export async function GET(request: Request) {
-  try {
-    await requireDirector(request);
-  } catch (resp) {
-    if (resp instanceof Response) return resp;
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
+export async function GET() {
   const snap = await adminDb()
     .collection("events")
     .doc(ACTIVE_EVENT_ID)
@@ -28,7 +21,7 @@ export async function GET(request: Request) {
     "Score",
     "Composite",
     "Notes",
-    "CoachEmail",
+    "Coach",
     "Timestamp",
   ];
   const rows: string[] = [header.map(csvField).join(",")];
@@ -51,7 +44,7 @@ export async function GET(request: Request) {
             score,
             typeof e.composite === "number" ? e.composite.toFixed(2) : "",
             (e.notes ?? "").replace(/\n/g, " "),
-            e.coachEmail,
+            e.coachEmail || e.coachId,
             createdAt,
           ]
             .map(csvField)

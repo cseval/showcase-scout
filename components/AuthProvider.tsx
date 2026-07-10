@@ -1,10 +1,8 @@
 "use client";
 
-import { onAuthStateChanged, signOut, type User } from "firebase/auth";
-import { useRouter } from "next/navigation";
+import { onAuthStateChanged, signInAnonymously, type User } from "firebase/auth";
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
   useState,
@@ -12,61 +10,49 @@ import {
 } from "react";
 import { auth } from "@/lib/firebase";
 
+// No login required: every device is signed in anonymously behind the scenes,
+// which gives each coach a stable uid for eval counts and keeps Firestore
+// rules scoped to app traffic.
+
 type AuthState = {
   user: User | null;
-  isDirector: boolean;
   loading: boolean;
-  signOutUser: () => Promise<void>;
 };
 
-const AuthContext = createContext<AuthState>({
-  user: null,
-  isDirector: false,
-  loading: true,
-  signOutUser: async () => {},
-});
+const AuthContext = createContext<AuthState>({ user: null, loading: true });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [isDirector, setIsDirector] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    return onAuthStateChanged(auth, async (u) => {
-      setUser(u);
+    return onAuthStateChanged(auth, (u) => {
       if (u) {
-        const token = await u.getIdTokenResult();
-        setIsDirector(token.claims.role === "director");
+        setUser(u);
+        setLoading(false);
       } else {
-        setIsDirector(false);
+        signInAnonymously(auth).catch((e) => {
+          console.error("Anonymous sign-in failed", e);
+          setLoading(false);
+        });
       }
-      setLoading(false);
     });
   }, []);
 
-  const signOutUser = useCallback(async () => {
-    await signOut(auth);
-  }, []);
-
   return (
-    <AuthContext.Provider value={{ user, isDirector, loading, signOutUser }}>
-      {children}
-    </AuthContext.Provider>
+    <AuthContext.Provider value={{ user, loading }}>{children}</AuthContext.Provider>
   );
 }
 
 export const useAuth = () => useContext(AuthContext);
 
-/** Redirects to /signin when signed out; renders nothing until auth resolves. */
+/** Renders children once the anonymous session is ready. */
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (!loading && !user) router.replace("/signin");
-  }, [loading, user, router]);
-
   if (loading) return <div className="loading">Loading…</div>;
-  if (!user) return null;
+  if (!user)
+    return (
+      <div className="empty-state">Could not connect. Check your signal and reload.</div>
+    );
   return <>{children}</>;
 }

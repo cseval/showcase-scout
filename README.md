@@ -2,13 +2,15 @@
 
 Coach evaluation app for Triple Crown Sports showcase events. College coaches pick the team they're watching, add players on the fly (jersey number and/or name), and score them 1–5 on fixed metrics. Evaluations roll up into a director dashboard ranked by average composite, used to pick players for a showcase game.
 
-- Spec: [PRD-showcase-scout.md](PRD-showcase-scout.md)
+**No login required** — coaches just open the link. Each device gets an invisible anonymous Firebase session so evaluation counts and the coach column in exports still work.
+
+- Spec: [PRD-showcase-scout.md](PRD-showcase-scout.md) (note: the PRD's email-link auth and director role were dropped in favor of open access)
 - Design tokens: [UI_STYLE_GUIDE.md](UI_STYLE_GUIDE.md)
 - UI prototype (source of truth for layout): [showcase-scout.jsx](showcase-scout.jsx)
 
 ## Stack
 
-Next.js (App Router, TypeScript, plain CSS) · Cloud Firestore (offline persistence) · Firebase Auth (passwordless email link) · firebase-admin in Route Handlers · zod · Vercel.
+Next.js (App Router, TypeScript, plain CSS) · Cloud Firestore (offline persistence) · Firebase Auth (anonymous sessions) · firebase-admin in Route Handlers · zod · Vercel.
 
 ## Setup
 
@@ -16,10 +18,9 @@ Next.js (App Router, TypeScript, plain CSS) · Cloud Firestore (offline persiste
 
 1. Create a project at <https://console.firebase.google.com>.
 2. **Firestore**: create a database (Native mode, production rules).
-3. **Authentication** → Sign-in method → enable **Email/Password**, then enable **Email link (passwordless sign-in)** under it.
-4. Authentication → Settings → **Authorized domains**: add `localhost` and your Vercel domain.
-5. Project settings → General → Your apps → add a **Web app**; copy the config values.
-6. Project settings → Service accounts → **Generate new private key** (used by scripts and API routes).
+3. **Authentication** → Sign-in method → enable **Anonymous**.
+4. Project settings → General → Your apps → add a **Web app**; copy the config values.
+5. Project settings → Service accounts → **Generate new private key** (used by the seed script and API routes).
 
 ### 2. Environment
 
@@ -50,17 +51,9 @@ npm run seed
 npm run dev
 ```
 
-Open <http://localhost:3000>, sign in with your email (magic link), and you're a coach.
+Open <http://localhost:3000> — you land straight on the team list.
 
-### 5. Grant the director role
-
-The director must sign in to the app once first, then:
-
-```bash
-npm run set-director -- director@email.com
-```
-
-They pick up the role on next sign-in (or token refresh). The **Director** button then appears in the app bar on the team list.
+The **Director** button in the app bar opens the dashboard; it is not gated (anyone with the link can view it).
 
 ## Deploy (Vercel)
 
@@ -75,11 +68,10 @@ They pick up the role on next sign-in (or token refresh). The **Director** butto
 | `npm run dev` | Dev server |
 | `npm run build` | Production build |
 | `npm run seed` | Create event doc + 16 teams (skips existing) |
-| `npm run set-director -- <email>` | Set `role: "director"` custom claim |
 
 ## Notes
 
 - **Offline**: Firestore persistent local cache is enabled; saves succeed locally and sync when connectivity returns. A "Pending sync" badge shows in the app bar while writes are queued.
-- **Privacy**: coaches can only read their own evaluations; the director reads all (enforced by `firestore.rules`).
-- **Merging duplicates**: director dashboard → Merge repoints all evaluations from the duplicate onto the canonical player via `POST /api/merge` (admin SDK, director-only).
-- **CSV export**: `GET /api/export` (director-only), one row per skill score.
+- **Access**: there is no login and no roles. Firestore rules still require the app's anonymous session, so the database isn't writable by arbitrary REST calls, but anyone with the URL can use every screen including the director dashboard.
+- **Merging duplicates**: director dashboard → Merge repoints all evaluations from the duplicate onto the canonical player via `POST /api/merge` (admin SDK).
+- **CSV export**: `GET /api/export`, one row per skill score. The Coach column shows the device's anonymous ID (coaches don't enter an email).

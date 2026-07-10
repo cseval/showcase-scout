@@ -7,8 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "seed": "tsx scripts/seed.ts",
-    "set-director": "tsx scripts/setDirector.ts"
+    "seed": "tsx scripts/seed.ts"
   },
   "dependencies": {
     "firebase": "^12.16.0",

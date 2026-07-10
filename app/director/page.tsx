@@ -17,7 +17,7 @@ import AppBar from "@/components/AppBar";
 import { RequireAuth, useAuth } from "@/components/AuthProvider";
 import { TypeBadge } from "@/components/Badge";
 import StatCard from "@/components/StatCard";
-import { auth, db, eventPath } from "@/lib/firebase";
+import { db, eventPath } from "@/lib/firebase";
 import { fmt, playerLabel } from "@/lib/scoring";
 import type { Evaluation, Player } from "@/lib/types";
 
@@ -34,7 +34,7 @@ type RollupRow = {
 
 function DirectorScreen() {
   const router = useRouter();
-  const { user, isDirector, loading } = useAuth();
+  const { user } = useAuth();
 
   const [evals, setEvals] = useState<Evaluation[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -44,24 +44,17 @@ function DirectorScreen() {
   const [merging, setMerging] = useState(false);
   const [error, setError] = useState("");
 
-  // Non-directors are redirected away.
   useEffect(() => {
-    if (!loading && user && !isDirector) router.replace("/teams");
-  }, [loading, user, isDirector, router]);
-
-  useEffect(() => {
-    if (!isDirector) return;
     return onSnapshot(collection(db, eventPath("evaluations")), (snap) => {
       setEvals(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Evaluation));
     });
-  }, [isDirector]);
+  }, []);
 
   useEffect(() => {
-    if (!isDirector) return;
     return onSnapshot(collection(db, eventPath("selections")), (snap) => {
       setSelected(new Set(snap.docs.map((d) => d.id)));
     });
-  }, [isDirector]);
+  }, []);
 
   const rollup = useMemo<RollupRow[]>(() => {
     const map: Record<string, { comps: number[]; latest: Evaluation; count: number }> = {};
@@ -117,13 +110,9 @@ function DirectorScreen() {
     setMerging(true);
     setError("");
     try {
-      const token = await auth.currentUser?.getIdToken();
       const res = await fetch("/api/merge", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           teamId: mergeRow.teamId,
           losingPlayerId: mergeRow.playerId,
@@ -145,10 +134,7 @@ function DirectorScreen() {
   const exportCSV = async () => {
     setError("");
     try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch("/api/export", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await fetch("/api/export");
       if (!res.ok) throw new Error(`Export failed (${res.status})`);
       const blob = await res.blob();
       const a = document.createElement("a");
@@ -160,8 +146,6 @@ function DirectorScreen() {
       setError(e instanceof Error ? e.message : "Export failed.");
     }
   };
-
-  if (loading || !isDirector) return <div className="loading">Loading…</div>;
 
   return (
     <>

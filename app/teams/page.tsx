@@ -4,14 +4,13 @@ import { collection, onSnapshot, orderBy, query } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import AppBar from "@/components/AppBar";
-import { RequireAuth, useAuth } from "@/components/AuthProvider";
+import { RequireAuth } from "@/components/AuthProvider";
 import TeamRow from "@/components/TeamRow";
 import { db, eventPath } from "@/lib/firebase";
 import type { Team } from "@/lib/types";
 
 function TeamsScreen() {
   const router = useRouter();
-  const { isDirector } = useAuth();
   const [teams, setTeams] = useState<Team[] | null>(null);
   const [search, setSearch] = useState("");
 
@@ -30,14 +29,12 @@ function TeamsScreen() {
     <>
       <AppBar
         right={
-          isDirector ? (
-            <button
-              className="btn btn-secondary btn-sm"
-              onClick={() => router.push("/director")}
-            >
-              Director
-            </button>
-          ) : undefined
+          <button
+            className="btn btn-secondary btn-sm"
+            onClick={() => router.push("/director")}
+          >
+            Director
+          </button>
         }
       />
       <div className="tcs-shell">

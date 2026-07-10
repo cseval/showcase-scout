@@ -1,16 +1,9 @@
 import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
-import { ACTIVE_EVENT_ID, adminDb, requireDirector } from "@/lib/firebaseAdmin";
+import { ACTIVE_EVENT_ID, adminDb } from "@/lib/firebaseAdmin";
 import { mergeRequestSchema } from "@/lib/schemas";
 
 export async function POST(request: Request) {
-  try {
-    await requireDirector(request);
-  } catch (resp) {
-    if (resp instanceof Response) return resp;
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
   const body = await request.json().catch(() => null);
   const parsed = mergeRequestSchema.safeParse(body);
   if (!parsed.success) {
