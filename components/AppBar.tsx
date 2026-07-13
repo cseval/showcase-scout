@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useSyncExternalStore, type ReactNode } from "react";
 import {
   getPendingCount,
@@ -29,7 +30,9 @@ export default function AppBar({
           ‹
         </button>
       )}
-      <div className="logo">TCS</div>
+      <div className="logo">
+        <Image src="/tc-logo.png" alt="Triple Crown Sports" width={34} height={28} priority />
+      </div>
       <div>
         <div className="title">Showcase Scout</div>
         <div className="event">{sub || "Coach Evaluation · 2026"}</div>

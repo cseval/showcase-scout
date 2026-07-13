@@ -76,11 +76,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 13px;
-  color: var(--navy-800);
 }
+.appbar .logo img { width: 34px; height: auto; }
 .appbar .title { font-family: var(--font-display); font-weight: 800; font-size: 18px; color: var(--white); line-height: 1.15; }
 .appbar .event { font-family: var(--font-mono); font-size: 10px; color: var(--gold); letter-spacing: 0.08em; text-transform: uppercase; }
 .appbar .back {
