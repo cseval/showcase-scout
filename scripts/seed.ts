@@ -13,22 +13,22 @@ import { FieldValue, getFirestore } from "firebase-admin/firestore";
 config({ path: ".env.local" });
 
 const TEAMS = [
-  "Carolina Elite - Martens / Maddaluna",
-  "Southern Heat National 2k11",
-  "TN Mojo Griebe 29/30",
-  "Top Gun 14u - Cocuzza",
-  "EC Bullets Moore",
-  "SOX Fastpitch 14u National JB",
-  "Team Long Island Laird",
-  "NJ Batbusters Torres",
-  "Unity Johnston",
-  "Connecticut Charge 14u Gold",
+  "Tribe TLT Gold",
   "Carolina Elite Foster",
+  "Team Long Island Laird",
+  "EC Bullets Moore",
+  "Southern Heat National 2k11",
+  "Connecticut Charge 14u Gold",
+  "Unity Johnston",
+  "Carolina Elite - Martens / Maddaluna",
   "TN Mojo 2029/2030 - Howard",
-  "Thunder National 14U Falciglia",
-  "Rise Up 2030",
+  "TN Mojo Griebe 29/30",
+  "Empire State Huskies Hotle",
   "Polar Crush - Bilodeau",
-  "Oklahoma Athletics Premier 2030",
+  "NJ Batbusters Torres",
+  "Thunder National 14U Falciglia",
+  "SOX Fastpitch 14u National JB",
+  "Texas Elite Premier 14U CTX",
 ];
 
 async function main() {
