@@ -318,6 +318,52 @@ td.mono { font-family: var(--font-mono); font-weight: 700; color: var(--navy-800
 .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 
 /* Director table select checkbox */
-.select-check { width: 18px; height: 18px; accent-color: var(--navy-800); cursor: pointer; }
+.select-check { width: 18px; height: 18px; accent-color: var(--navy-800); cursor: pointer; flex: none; }
 
 .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 16px; }
+
+/* Wider shell for data-dense pages (director dashboard) on desktop */
+.tcs-shell-wide { max-width: 960px; }
+
+/* Filter checkbox row (not inside .filters — that class force-widens inputs) */
+.filter-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+/* Ranked-row cards (mobile replacement for the director table) */
+.rank-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+.rank-card .rc-top { display: flex; align-items: center; gap: 10px; }
+.rank-card .rc-rank { font-family: var(--font-mono); font-weight: 700; color: var(--navy-800); min-width: 24px; }
+.rank-card .rc-player { flex: 1; font-weight: 600; font-size: 14px; }
+.rank-card .rc-comp { font-family: var(--font-mono); font-weight: 700; font-size: 17px; color: var(--navy-800); }
+.rank-card .rc-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 6px 0 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.rank-card .rc-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* Table on wide screens, cards on phones */
+@media (max-width: 640px) {
+  .desktop-only { display: none; }
+}
+@media (min-width: 641px) {
+  .mobile-only { display: none; }
+}

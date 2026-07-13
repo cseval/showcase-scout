@@ -261,7 +261,7 @@ function DirectorScreen({ pin }: { pin: string }) {
   return (
     <>
       <AppBar sub="Event Director" onBack={() => router.push("/teams")} />
-      <div className="tcs-shell">
+      <div className="tcs-shell tcs-shell-wide">
         <div className="page-header">
           <h1>Showcase selection</h1>
           <div className="dashboard-actions">
@@ -286,20 +286,18 @@ function DirectorScreen({ pin }: { pin: string }) {
           <StatCard label="Ranked rows" value={rollup.length} />
         </div>
 
-        <div className="filters">
-          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600, color: "var(--text-secondary)", cursor: "pointer" }}>
-            <input
-              type="checkbox"
-              className="select-check"
-              checked={hideSingle}
-              onChange={(e) => setHideSingle(e.target.checked)}
-            />
-            Hide players with only 1 evaluation
-            {hideSingle && rollup.length !== visibleRollup.length && (
-              <span className="pill">{rollup.length - visibleRollup.length} hidden</span>
-            )}
-          </label>
-        </div>
+        <label className="filter-toggle">
+          <input
+            type="checkbox"
+            className="select-check"
+            checked={hideSingle}
+            onChange={(e) => setHideSingle(e.target.checked)}
+          />
+          Hide players with only 1 evaluation
+          {hideSingle && rollup.length !== visibleRollup.length && (
+            <span className="pill">{rollup.length - visibleRollup.length} hidden</span>
+          )}
+        </label>
 
         {visibleRollup.length === 0 ? (
           <div className="card">
@@ -310,7 +308,47 @@ function DirectorScreen({ pin }: { pin: string }) {
             </div>
           </div>
         ) : (
-          <div className="card">
+          <>
+          {/* Phones: stacked cards (no horizontal scrolling) */}
+          <div className="mobile-only">
+            {visibleRollup.map((r, i) => (
+              <div className="rank-card" key={r.key}>
+                <div className="rc-top">
+                  <span className="rc-rank">{i + 1}</span>
+                  <input
+                    type="checkbox"
+                    className="select-check"
+                    checked={selected.has(r.key)}
+                    onChange={() => toggleSelect(r)}
+                    aria-label={`Select ${playerLabel({ jerseyNumber: r.playerNumber, name: r.playerName })} for showcase`}
+                  />
+                  <span className="rc-player">
+                    {playerLabel({ jerseyNumber: r.playerNumber, name: r.playerName }) || "—"}
+                  </span>
+                  <span className="rc-comp">{fmt(r.avgComposite)}</span>
+                </div>
+                <div className="rc-meta">
+                  <TypeBadge type={r.playerType} short />
+                  <span>{r.teamName}</span>
+                  <span>
+                    {r.count} eval{r.count === 1 ? "" : "s"} · {r.skillCount} skill
+                    {r.skillCount === 1 ? "" : "s"}
+                  </span>
+                </div>
+                <div className="rc-actions">
+                  <button className="btn btn-secondary btn-sm" onClick={() => openMerge(r)}>
+                    Merge
+                  </button>
+                  <button className="btn btn-danger btn-sm" onClick={() => setDeleteRow(r)}>
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop: full table */}
+          <div className="card desktop-only">
             <div className="table-container">
               <table>
                 <thead>
@@ -372,6 +410,7 @@ function DirectorScreen({ pin }: { pin: string }) {
               </table>
             </div>
           </div>
+          </>
         )}
       </div>
 
