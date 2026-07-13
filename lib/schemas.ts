@@ -31,9 +31,3 @@ export const evaluationCreateSchema = z.object({
   composite: z.number().gt(0),
   notes: z.string(),
 });
-
-export const mergeRequestSchema = z.object({
-  teamId: z.string().min(1),
-  losingPlayerId: z.string().min(1),
-  winningPlayerId: z.string().min(1),
-});

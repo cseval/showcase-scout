@@ -4,12 +4,9 @@ import {
   collection,
   deleteDoc,
   doc,
-  getDocs,
   onSnapshot,
-  query,
   serverTimestamp,
   setDoc,
-  where,
 } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -19,7 +16,7 @@ import { TypeBadge } from "@/components/Badge";
 import StatCard from "@/components/StatCard";
 import { db, eventPath } from "@/lib/firebase";
 import { fmt, playerLabel } from "@/lib/scoring";
-import type { Evaluation, Player } from "@/lib/types";
+import type { Evaluation } from "@/lib/types";
 
 type RollupRow = {
   playerId: string;
@@ -38,10 +35,6 @@ function DirectorScreen() {
 
   const [evals, setEvals] = useState<Evaluation[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [mergeRow, setMergeRow] = useState<RollupRow | null>(null);
-  const [mergeCandidates, setMergeCandidates] = useState<Player[] | null>(null);
-  const [mergeTarget, setMergeTarget] = useState<string>("");
-  const [merging, setMerging] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -85,49 +78,6 @@ function DirectorScreen() {
       deleteDoc(ref);
     } else {
       setDoc(ref, { selectedBy: user.uid, selectedAt: serverTimestamp() });
-    }
-  };
-
-  const openMerge = async (row: RollupRow) => {
-    setMergeRow(row);
-    setMergeTarget("");
-    setMergeCandidates(null);
-    setError("");
-    const q = query(
-      collection(db, eventPath("teams", row.teamId, "players")),
-      where("mergedInto", "==", null)
-    );
-    const snap = await getDocs(q);
-    setMergeCandidates(
-      snap.docs
-        .map((d) => ({ id: d.id, ...d.data() }) as Player)
-        .filter((p) => p.id !== row.playerId)
-    );
-  };
-
-  const doMerge = async () => {
-    if (!mergeRow || !mergeTarget) return;
-    setMerging(true);
-    setError("");
-    try {
-      const res = await fetch("/api/merge", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          teamId: mergeRow.teamId,
-          losingPlayerId: mergeRow.playerId,
-          winningPlayerId: mergeTarget,
-        }),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error ?? `Merge failed (${res.status})`);
-      }
-      setMergeRow(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Merge failed.");
-    } finally {
-      setMerging(false);
     }
   };
 
@@ -195,7 +145,6 @@ function DirectorScreen() {
                     <th>Type</th>
                     <th>Evals</th>
                     <th>Comp</th>
-                    <th></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -222,14 +171,6 @@ function DirectorScreen() {
                       </td>
                       <td className="mono">{r.count}</td>
                       <td className="mono">{fmt(r.avgComposite)}</td>
-                      <td>
-                        <button
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => openMerge(r)}
-                        >
-                          Merge
-                        </button>
-                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -238,63 +179,6 @@ function DirectorScreen() {
           </div>
         )}
       </div>
-
-      {mergeRow && (
-        <div className="modal-overlay" onClick={() => !merging && setMergeRow(null)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h2>Merge duplicate player</h2>
-            <p style={{ fontSize: 14, color: "var(--text-secondary)", marginTop: 0 }}>
-              Merge{" "}
-              <strong>
-                {playerLabel({ jerseyNumber: mergeRow.playerNumber, name: mergeRow.playerName }) || "this player"}
-              </strong>{" "}
-              ({mergeRow.teamName}) into the player it duplicates. All of its
-              evaluations move to the player you pick.
-            </p>
-            {mergeCandidates == null ? (
-              <div className="loading">Loading teammates…</div>
-            ) : mergeCandidates.length === 0 ? (
-              <div className="empty-state">No other players on this team.</div>
-            ) : (
-              <div>
-                {mergeCandidates.map((p) => (
-                  <button
-                    key={p.id}
-                    className="player-row"
-                    style={
-                      mergeTarget === p.id
-                        ? { borderColor: "var(--navy-600)", background: "var(--clay)" }
-                        : undefined
-                    }
-                    onClick={() => setMergeTarget(p.id)}
-                    aria-pressed={mergeTarget === p.id}
-                  >
-                    <span className="pnum">{p.jerseyNumber ? `#${p.jerseyNumber}` : "—"}</span>
-                    <span className="pname">{p.name || <em>Name unknown</em>}</span>
-                    <TypeBadge type={p.playerType} />
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className="modal-actions">
-              <button
-                className="btn btn-secondary"
-                disabled={merging}
-                onClick={() => setMergeRow(null)}
-              >
-                Cancel
-              </button>
-              <button
-                className="btn btn-primary"
-                disabled={!mergeTarget || merging}
-                onClick={doMerge}
-              >
-                {merging ? "Merging…" : "Merge"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 }

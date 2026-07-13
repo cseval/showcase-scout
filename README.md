@@ -73,5 +73,4 @@ The **Director** button in the app bar opens the dashboard; it is not gated (any
 
 - **Offline**: Firestore persistent local cache is enabled; saves succeed locally and sync when connectivity returns. A "Pending sync" badge shows in the app bar while writes are queued.
 - **Access**: there is no login and no roles. Firestore rules still require the app's anonymous session, so the database isn't writable by arbitrary REST calls, but anyone with the URL can use every screen including the director dashboard.
-- **Merging duplicates**: director dashboard → Merge repoints all evaluations from the duplicate onto the canonical player via `POST /api/merge` (admin SDK).
 - **CSV export**: `GET /api/export`, one row per skill score. The Coach column shows the device's anonymous ID (coaches don't enter an email).
