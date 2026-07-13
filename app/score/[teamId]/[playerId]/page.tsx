@@ -33,6 +33,14 @@ function ScoreScreen() {
   const [evalType, setEvalType] = useState<PlayerType | null>(null);
   const [scores, setScores] = useState<ScoresMap>({});
   const [notes, setNotes] = useState("");
+  const [coachName, setCoachName] = useState("");
+
+  // Remembered per device so a coach types it once, not on every eval.
+  useEffect(() => {
+    queueMicrotask(() => {
+      setCoachName(localStorage.getItem("coachName") ?? "");
+    });
+  }, []);
 
   const activeType: PlayerType = evalType ?? player?.playerType ?? "position";
 
@@ -81,6 +89,7 @@ function ScoreScreen() {
       playerType: activeType,
       coachId: user.uid,
       coachEmail: user.email ?? "",
+      coachName: coachName.trim(),
       scores,
       categoryAverages: live.categoryAverages,
       composite: live.composite,
@@ -92,6 +101,7 @@ function ScoreScreen() {
     // Fire-and-forget: local write success is success (offline-tolerant).
     const evalRef = doc(collection(db, eventPath("evaluations")));
     trackWrite(setDoc(evalRef, { ...parsed.data, createdAt: serverTimestamp() }));
+    localStorage.setItem("coachName", coachName.trim());
 
     const label = playerLabel(player) || "player";
     router.push(`/teams/${teamId}?saved=${encodeURIComponent(label)}`);
@@ -174,6 +184,16 @@ function ScoreScreen() {
         })}
 
         <div className="card">
+          <div className="form-group">
+            <label htmlFor="coachName">Coach or school (optional)</label>
+            <input
+              id="coachName"
+              value={coachName}
+              onChange={(e) => setCoachName(e.target.value)}
+              placeholder="e.g. Coach Daniels — State U"
+              autoComplete="off"
+            />
+          </div>
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label htmlFor="notes">Notes for the event director</label>
             <textarea

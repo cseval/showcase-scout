@@ -29,6 +29,7 @@ export type Evaluation = {
   playerType: PlayerType;
   coachId: string;
   coachEmail: string;
+  coachName: string; // optional "coach or school" label, may be ""
   scores: ScoresMap;
   categoryAverages: Record<string, number>;
   composite: number;

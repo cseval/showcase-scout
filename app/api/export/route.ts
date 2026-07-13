@@ -61,7 +61,7 @@ export async function GET(request: Request) {
             score,
             typeof e.composite === "number" ? e.composite.toFixed(2) : "",
             (e.notes ?? "").replace(/\n/g, " "),
-            e.coachEmail || e.coachId,
+            e.coachName || e.coachEmail || e.coachId,
             createdAt,
           ]
             .map(csvField)
