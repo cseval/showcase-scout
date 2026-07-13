@@ -20,11 +20,8 @@ export async function POST(request: Request) {
   const eventRef = db.collection("events").doc(ACTIVE_EVENT_ID);
   const playerRef = eventRef.collection("teams").doc(teamId).collection("players").doc(playerId);
 
-  const playerSnap = await playerRef.get();
-  if (!playerSnap.exists) {
-    return NextResponse.json({ error: "Player not found" }, { status: 404 });
-  }
-
+  // No existence check: if the player doc was already removed (e.g. manually
+  // in the console), still clean up the orphaned evaluations and selections.
   const evalsSnap = await eventRef
     .collection("evaluations")
     .where("playerId", "==", playerId)
