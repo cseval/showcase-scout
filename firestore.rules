@@ -11,9 +11,7 @@ service cloud.firestore {
 
       match /teams/{teamId} {
         allow read: if signedIn();
-        allow update: if signedIn()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['playerCount']);
-        allow create, delete: if false;            // seeded by script
+        allow create, update, delete: if false;    // seeded by script
 
         match /players/{playerId} {
           allow read: if signedIn();

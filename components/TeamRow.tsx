@@ -12,11 +12,6 @@ export default function TeamRow({
   return (
     <button className="team-row" onClick={onClick}>
       {team.name}
-      {team.playerCount > 0 && (
-        <span className="pill">
-          {team.playerCount} player{team.playerCount > 1 ? "s" : ""}
-        </span>
-      )}
       <span className="chev">›</span>
     </button>
   );

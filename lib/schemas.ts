@@ -17,6 +17,17 @@ export const playerCreateSchema = z
     message: "At least one of jerseyNumber or name is required",
   });
 
+export const mergeRequestSchema = z.object({
+  teamId: z.string().min(1),
+  losingPlayerId: z.string().min(1),
+  winningPlayerId: z.string().min(1),
+});
+
+export const deletePlayerRequestSchema = z.object({
+  teamId: z.string().min(1),
+  playerId: z.string().min(1),
+});
+
 export const evaluationCreateSchema = z.object({
   teamId: z.string().min(1),
   teamName: z.string().min(1),

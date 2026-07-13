@@ -4,9 +4,12 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDocs,
   onSnapshot,
+  query,
   serverTimestamp,
   setDoc,
+  where,
 } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -15,27 +18,108 @@ import { RequireAuth, useAuth } from "@/components/AuthProvider";
 import { TypeBadge } from "@/components/Badge";
 import StatCard from "@/components/StatCard";
 import { db, eventPath } from "@/lib/firebase";
+import type { PlayerType } from "@/lib/metrics";
 import { fmt, playerLabel } from "@/lib/scoring";
-import type { Evaluation } from "@/lib/types";
+import type { Evaluation, Player } from "@/lib/types";
+
+const PIN_KEY = "directorPin";
 
 type RollupRow = {
+  key: string; // `${playerId}_${playerType}` — a player scored under both rubrics gets two rows
   playerId: string;
   teamId: string;
   teamName: string;
   playerNumber: string | null;
   playerName: string | null;
-  playerType: "position" | "pitcher";
+  playerType: PlayerType;
   count: number;
+  skillCount: number; // total skill scores across this row's evaluations
   avgComposite: number;
 };
 
-function DirectorScreen() {
+const countSkills = (scores: Evaluation["scores"]): number =>
+  Object.values(scores ?? {}).reduce((sum, cat) => sum + Object.keys(cat).length, 0);
+
+function PinGate({ onUnlock }: { onUnlock: (pin: string) => void }) {
+  const router = useRouter();
+  const [pin, setPin] = useState("");
+  const [error, setError] = useState("");
+  const [checking, setChecking] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setChecking(true);
+    setError("");
+    try {
+      const res = await fetch("/api/director-auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error ?? "Invalid PIN");
+      }
+      sessionStorage.setItem(PIN_KEY, pin);
+      onUnlock(pin);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Invalid PIN");
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  return (
+    <>
+      <AppBar sub="Event Director" onBack={() => router.push("/teams")} />
+      <div className="tcs-shell">
+        <div className="page-header">
+          <h1>Director access</h1>
+        </div>
+        <div className="page-sub">Enter the event director PIN to view the rankings.</div>
+        <div className="card">
+          {error && <div className="status-note status-note-error">{error}</div>}
+          <form onSubmit={submit}>
+            <div className="form-group">
+              <label htmlFor="pin">PIN</label>
+              <input
+                id="pin"
+                type="password"
+                inputMode="numeric"
+                autoComplete="off"
+                value={pin}
+                onChange={(e) => setPin(e.target.value)}
+                placeholder="••••"
+              />
+            </div>
+            <button
+              type="submit"
+              className="btn btn-primary btn-block"
+              disabled={pin.trim() === "" || checking}
+            >
+              {checking ? "Checking…" : "Unlock"}
+            </button>
+          </form>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function DirectorScreen({ pin }: { pin: string }) {
   const router = useRouter();
   const { user } = useAuth();
 
   const [evals, setEvals] = useState<Evaluation[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [hideSingle, setHideSingle] = useState(false);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const [mergeRow, setMergeRow] = useState<RollupRow | null>(null);
+  const [mergeCandidates, setMergeCandidates] = useState<Player[] | null>(null);
+  const [mergeTarget, setMergeTarget] = useState<string>("");
+  const [deleteRow, setDeleteRow] = useState<RollupRow | null>(null);
 
   useEffect(() => {
     return onSnapshot(collection(db, eventPath("evaluations")), (snap) => {
@@ -50,41 +134,118 @@ function DirectorScreen() {
   }, []);
 
   const rollup = useMemo<RollupRow[]>(() => {
-    const map: Record<string, { comps: number[]; latest: Evaluation; count: number }> = {};
+    const map: Record<
+      string,
+      { comps: number[]; latest: Evaluation; count: number; skillCount: number }
+    > = {};
     for (const e of evals) {
-      const entry = (map[e.playerId] ??= { comps: [], latest: e, count: 0 });
+      const key = `${e.playerId}_${e.playerType}`;
+      const entry = (map[key] ??= { comps: [], latest: e, count: 0, skillCount: 0 });
       entry.comps.push(e.composite);
       entry.count += 1;
+      entry.skillCount += countSkills(e.scores);
       entry.latest = e;
     }
     return Object.entries(map)
-      .map(([playerId, r]) => ({
-        playerId,
+      .map(([key, r]) => ({
+        key,
+        playerId: r.latest.playerId,
         teamId: r.latest.teamId,
         teamName: r.latest.teamName,
         playerNumber: r.latest.playerNumber,
         playerName: r.latest.playerName,
         playerType: r.latest.playerType,
         count: r.count,
+        skillCount: r.skillCount,
         avgComposite: r.comps.reduce((a, b) => a + b, 0) / r.comps.length,
       }))
       .sort((a, b) => b.avgComposite - a.avgComposite);
   }, [evals]);
 
-  const toggleSelect = (playerId: string) => {
+  const visibleRollup = useMemo(
+    () => (hideSingle ? rollup.filter((r) => r.count >= 2) : rollup),
+    [rollup, hideSingle]
+  );
+
+  const toggleSelect = (row: RollupRow) => {
     if (!user) return;
-    const ref = doc(db, eventPath("selections", playerId));
-    if (selected.has(playerId)) {
+    const ref = doc(db, eventPath("selections", row.key));
+    if (selected.has(row.key)) {
       deleteDoc(ref);
     } else {
       setDoc(ref, { selectedBy: user.uid, selectedAt: serverTimestamp() });
     }
   };
 
+  const openMerge = async (row: RollupRow) => {
+    setMergeRow(row);
+    setMergeTarget("");
+    setMergeCandidates(null);
+    setError("");
+    const q = query(
+      collection(db, eventPath("teams", row.teamId, "players")),
+      where("mergedInto", "==", null)
+    );
+    const snap = await getDocs(q);
+    setMergeCandidates(
+      snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }) as Player)
+        .filter((p) => p.id !== row.playerId)
+    );
+  };
+
+  const doMerge = async () => {
+    if (!mergeRow || !mergeTarget) return;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/merge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-director-pin": pin },
+        body: JSON.stringify({
+          teamId: mergeRow.teamId,
+          losingPlayerId: mergeRow.playerId,
+          winningPlayerId: mergeTarget,
+        }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error ?? `Merge failed (${res.status})`);
+      }
+      setMergeRow(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Merge failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doDelete = async () => {
+    if (!deleteRow) return;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/delete-player", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-director-pin": pin },
+        body: JSON.stringify({ teamId: deleteRow.teamId, playerId: deleteRow.playerId }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error ?? `Delete failed (${res.status})`);
+      }
+      setDeleteRow(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Delete failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const exportCSV = async () => {
     setError("");
     try {
-      const res = await fetch("/api/export");
+      const res = await fetch("/api/export", { headers: { "x-director-pin": pin } });
       if (!res.ok) throw new Error(`Export failed (${res.status})`);
       const blob = await res.blob();
       const a = document.createElement("a");
@@ -115,21 +276,37 @@ function DirectorScreen() {
         </div>
         <div className="page-sub">
           {evals.length} evaluation{evals.length === 1 ? "" : "s"} submitted · ranked by
-          average composite across all coaches
+          average composite across all coaches · pitcher and position scored separately
         </div>
 
         {error && <div className="status-note status-note-error">{error}</div>}
 
         <div className="stats-grid">
           <StatCard label="Selected" value={selected.size} />
-          <StatCard label="Players evaluated" value={rollup.length} />
+          <StatCard label="Ranked rows" value={rollup.length} />
         </div>
 
-        {rollup.length === 0 ? (
+        <div className="filters">
+          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600, color: "var(--text-secondary)", cursor: "pointer" }}>
+            <input
+              type="checkbox"
+              className="select-check"
+              checked={hideSingle}
+              onChange={(e) => setHideSingle(e.target.checked)}
+            />
+            Hide players with only 1 evaluation
+            {hideSingle && rollup.length !== visibleRollup.length && (
+              <span className="pill">{rollup.length - visibleRollup.length} hidden</span>
+            )}
+          </label>
+        </div>
+
+        {visibleRollup.length === 0 ? (
           <div className="card">
             <div className="empty-state">
-              No evaluations yet. Coach scores will roll up here for showcase-game
-              selection.
+              {rollup.length === 0
+                ? "No evaluations yet. Coach scores will roll up here for showcase-game selection."
+                : "No players with 2+ evaluations yet."}
             </div>
           </div>
         ) : (
@@ -144,19 +321,21 @@ function DirectorScreen() {
                     <th>Team</th>
                     <th>Type</th>
                     <th>Evals</th>
+                    <th>Skills</th>
                     <th>Comp</th>
+                    <th></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {rollup.map((r, i) => (
-                    <tr key={r.playerId}>
+                  {visibleRollup.map((r, i) => (
+                    <tr key={r.key}>
                       <td className="mono">{i + 1}</td>
                       <td>
                         <input
                           type="checkbox"
                           className="select-check"
-                          checked={selected.has(r.playerId)}
-                          onChange={() => toggleSelect(r.playerId)}
+                          checked={selected.has(r.key)}
+                          onChange={() => toggleSelect(r)}
                           aria-label={`Select ${playerLabel({ jerseyNumber: r.playerNumber, name: r.playerName })} for showcase`}
                         />
                       </td>
@@ -170,7 +349,23 @@ function DirectorScreen() {
                         <TypeBadge type={r.playerType} short />
                       </td>
                       <td className="mono">{r.count}</td>
+                      <td className="mono">{r.skillCount}</td>
                       <td className="mono">{fmt(r.avgComposite)}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          style={{ marginRight: 6 }}
+                          onClick={() => openMerge(r)}
+                        >
+                          Merge
+                        </button>
+                        <button
+                          className="btn btn-danger btn-sm"
+                          onClick={() => setDeleteRow(r)}
+                        >
+                          Delete
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -179,14 +374,113 @@ function DirectorScreen() {
           </div>
         )}
       </div>
+
+      {mergeRow && (
+        <div className="modal-overlay" onClick={() => !busy && setMergeRow(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h2>Merge duplicate player</h2>
+            <p style={{ fontSize: 14, color: "var(--text-secondary)", marginTop: 0 }}>
+              Merge{" "}
+              <strong>
+                {playerLabel({ jerseyNumber: mergeRow.playerNumber, name: mergeRow.playerName }) || "this player"}
+              </strong>{" "}
+              ({mergeRow.teamName}) into the player it duplicates. All of its
+              evaluations (both rubrics) move to the player you pick.
+            </p>
+            {mergeCandidates == null ? (
+              <div className="loading">Loading teammates…</div>
+            ) : mergeCandidates.length === 0 ? (
+              <div className="empty-state">No other players on this team.</div>
+            ) : (
+              <div>
+                {mergeCandidates.map((p) => (
+                  <button
+                    key={p.id}
+                    className="player-row"
+                    style={
+                      mergeTarget === p.id
+                        ? { borderColor: "var(--navy-600)", background: "var(--clay)" }
+                        : undefined
+                    }
+                    onClick={() => setMergeTarget(p.id)}
+                    aria-pressed={mergeTarget === p.id}
+                  >
+                    <span className="pnum">{p.jerseyNumber ? `#${p.jerseyNumber}` : "—"}</span>
+                    <span className="pname">{p.name || <em>Name unknown</em>}</span>
+                    <TypeBadge type={p.playerType} />
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="modal-actions">
+              <button
+                className="btn btn-secondary"
+                disabled={busy}
+                onClick={() => setMergeRow(null)}
+              >
+                Cancel
+              </button>
+              <button
+                className="btn btn-primary"
+                disabled={!mergeTarget || busy}
+                onClick={doMerge}
+              >
+                {busy ? "Merging…" : "Merge"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteRow && (
+        <div className="modal-overlay" onClick={() => !busy && setDeleteRow(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h2>Delete player</h2>
+            <p style={{ fontSize: 14, color: "var(--text-secondary)", marginTop: 0 }}>
+              Permanently delete{" "}
+              <strong>
+                {playerLabel({ jerseyNumber: deleteRow.playerNumber, name: deleteRow.playerName }) || "this player"}
+              </strong>{" "}
+              ({deleteRow.teamName}) and <strong>all</strong> of their evaluations —
+              including both pitcher and position rows if they have them. This cannot
+              be undone.
+            </p>
+            <div className="modal-actions">
+              <button
+                className="btn btn-secondary"
+                disabled={busy}
+                onClick={() => setDeleteRow(null)}
+              >
+                Cancel
+              </button>
+              <button className="btn btn-danger" disabled={busy} onClick={doDelete}>
+                {busy ? "Deleting…" : "Delete player"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
 
 export default function DirectorPage() {
+  const [pin, setPin] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    // Read after mount (not during render) to avoid SSR hydration mismatch.
+    queueMicrotask(() => {
+      setPin(sessionStorage.getItem(PIN_KEY));
+      setReady(true);
+    });
+  }, []);
+
+  if (!ready) return <div className="loading">Loading…</div>;
+
   return (
     <RequireAuth>
-      <DirectorScreen />
+      {pin ? <DirectorScreen pin={pin} /> : <PinGate onUnlock={setPin} />}
     </RequireAuth>
   );
 }

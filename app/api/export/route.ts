@@ -1,10 +1,26 @@
 import { NextResponse } from "next/server";
-import { ACTIVE_EVENT_ID, adminDb } from "@/lib/firebaseAdmin";
+import { ACTIVE_EVENT_ID, adminDb, requirePin } from "@/lib/firebaseAdmin";
 
 const csvField = (value: unknown): string =>
   `"${String(value ?? "").replace(/"/g, '""')}"`;
 
-export async function GET() {
+// Mountain time (America/Denver handles MST/MDT automatically).
+const formatMountain = (d: Date): string =>
+  d.toLocaleString("en-US", {
+    timeZone: "America/Denver",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
+
+export async function GET(request: Request) {
+  const denied = requirePin(request);
+  if (denied) return denied;
+
   const snap = await adminDb()
     .collection("events")
     .doc(ACTIVE_EVENT_ID)
@@ -22,13 +38,14 @@ export async function GET() {
     "Composite",
     "Notes",
     "Coach",
-    "Timestamp",
+    "Timestamp (MT)",
   ];
   const rows: string[] = [header.map(csvField).join(",")];
 
   for (const doc of snap.docs) {
     const e = doc.data();
-    const createdAt = e.createdAt?.toDate?.()?.toISOString() ?? "";
+    const createdDate = e.createdAt?.toDate?.();
+    const createdAt = createdDate ? formatMountain(createdDate) : "";
     const scores: Record<string, Record<string, number>> = e.scores ?? {};
     // One row per skill score.
     for (const [category, skills] of Object.entries(scores)) {

@@ -15,7 +15,7 @@ import { TypeBadge } from "@/components/Badge";
 import ScoreButtons from "@/components/ScoreButtons";
 import StatCard from "@/components/StatCard";
 import { db, eventPath } from "@/lib/firebase";
-import { categoriesFor } from "@/lib/metrics";
+import { categoriesFor, type PlayerType } from "@/lib/metrics";
 import { trackWrite } from "@/lib/pendingSync";
 import { evaluationCreateSchema } from "@/lib/schemas";
 import { computeScores, fmt, playerLabel, type ScoresMap } from "@/lib/scoring";
@@ -28,8 +28,19 @@ function ScoreScreen() {
 
   const [team, setTeam] = useState<Team | null>(null);
   const [player, setPlayer] = useState<Player | null>(null);
+  // Rubric for THIS evaluation — defaults to how the player was added, but a
+  // coach can score the same player as pitcher and position separately.
+  const [evalType, setEvalType] = useState<PlayerType | null>(null);
   const [scores, setScores] = useState<ScoresMap>({});
   const [notes, setNotes] = useState("");
+
+  const activeType: PlayerType = evalType ?? player?.playerType ?? "position";
+
+  const switchType = (t: PlayerType) => {
+    if (t === activeType) return;
+    setEvalType(t);
+    setScores({}); // different rubric — start clean
+  };
 
   useEffect(() => {
     return onSnapshot(doc(db, eventPath("teams", teamId)), (snap) => {
@@ -44,8 +55,8 @@ function ScoreScreen() {
   }, [teamId, playerId]);
 
   const live = useMemo(
-    () => (player ? computeScores(player.playerType, scores) : null),
-    [player, scores]
+    () => (player ? computeScores(activeType, scores) : null),
+    [player, activeType, scores]
   );
 
   const setSkill = (category: string, skill: string, value: number | null) => {
@@ -67,7 +78,7 @@ function ScoreScreen() {
       playerId,
       playerNumber: player.jerseyNumber,
       playerName: player.name,
-      playerType: player.playerType,
+      playerType: activeType,
       coachId: user.uid,
       coachEmail: user.email ?? "",
       scores,
@@ -103,7 +114,31 @@ function ScoreScreen() {
       <div className="tcs-shell">
         <div className="page-header">
           <h1>{playerLabel(player) || "Player"}</h1>
-          <TypeBadge type={player.playerType} />
+          <TypeBadge type={activeType} />
+        </div>
+
+        <div className="card">
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label>Scoring as</label>
+            <div className="type-toggle">
+              <button
+                className={activeType === "position" ? "active" : ""}
+                onClick={() => switchType("position")}
+              >
+                Position player
+              </button>
+              <button
+                className={activeType === "pitcher" ? "active" : ""}
+                onClick={() => switchType("pitcher")}
+              >
+                Pitcher
+              </button>
+            </div>
+            <div className="form-hint">
+              Score the same player separately under each rubric — switching clears
+              unsaved scores.
+            </div>
+          </div>
         </div>
 
         <StatCard
@@ -112,7 +147,7 @@ function ScoreScreen() {
           style={{ marginBottom: 16 }}
         />
 
-        {categoriesFor(player.playerType).map((cat) => {
+        {categoriesFor(activeType).map((cat) => {
           const ca = live?.catAvgs.find((c) => c.name === cat.name);
           return (
             <div className="card" key={cat.name}>

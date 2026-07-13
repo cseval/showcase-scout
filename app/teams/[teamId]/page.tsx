@@ -3,13 +3,11 @@
 import {
   collection,
   doc,
-  increment,
   onSnapshot,
   orderBy,
   query,
   serverTimestamp,
   setDoc,
-  updateDoc,
   where,
 } from "firebase/firestore";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -100,10 +98,9 @@ function RosterScreen() {
     const parsed = playerCreateSchema.safeParse(data);
     if (!parsed.success) return;
 
-    // Fire-and-forget: Firestore queues these offline; do not await server ack.
+    // Fire-and-forget: Firestore queues this offline; do not await server ack.
     const playerRef = doc(collection(db, eventPath("teams", teamId, "players")));
     trackWrite(setDoc(playerRef, { ...parsed.data, createdAt: serverTimestamp() }));
-    trackWrite(updateDoc(doc(db, eventPath("teams", teamId)), { playerCount: increment(1) }));
 
     setNewNum("");
     setNewName("");
