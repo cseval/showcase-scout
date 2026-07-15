@@ -6,7 +6,8 @@ export type Category = {
   weight: number; // share of the weighted composite
 };
 
-// Composite is reported on an 80-point scale.
+// Composite is reported as a 20-80 scout grade (baseball scouting scale):
+// weighted 1-5 average mapped linearly, 1 -> 20, 3 -> 50, 5 -> 80.
 export const MAX_COMPOSITE = 80;
 
 // 1-5 meaning, shown on scoring screens.

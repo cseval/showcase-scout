@@ -81,7 +81,7 @@ function buildBoards(evals: Evaluation[]): Board[] {
   return [
     {
       title: "Overall Hitting",
-      subtitle: "Weighted composite (of 80)",
+      subtitle: "Scout grade (20–80)",
       rows: top10(
         hitters.map((h) => ({
           key: h.key, label: h.label, team: h.team,
@@ -92,7 +92,7 @@ function buildBoards(evals: Evaluation[]): Board[] {
     },
     {
       title: "Overall Pitcher",
-      subtitle: "Weighted composite (of 80)",
+      subtitle: "Scout grade (20–80)",
       rows: top10(
         pitchers.map((p) => ({
           key: p.key, label: p.label, team: p.team,
@@ -221,6 +221,12 @@ function LeaderboardsScreen() {
               )}
             </div>
           ))}
+        </div>
+      )}
+      {evals.length > 0 && (
+        <div className="report-footnote">
+          Overall grades use the 20–80 scouting scale, converted from weighted 1–5
+          coach evaluations (1 = 20 · 3 = 50 · 5 = 80).
         </div>
       )}
     </div>

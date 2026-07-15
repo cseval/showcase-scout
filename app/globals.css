@@ -487,6 +487,7 @@ td.mono { font-family: var(--font-mono); font-weight: 700; color: var(--navy-800
   white-space: nowrap;
 }
 .board-empty { padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px; }
+.report-footnote { margin-top: 14px; font-size: 11px; color: var(--text-muted); text-align: center; }
 
 @media print {
   /* Keep brand colors on paper — browsers strip backgrounds by default. */

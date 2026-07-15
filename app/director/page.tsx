@@ -367,7 +367,7 @@ function DirectorScreen({ pin }: { pin: string }) {
                     <th>Type</th>
                     <th>Evals</th>
                     <th>Skills</th>
-                    <th>Comp</th>
+                    <th>Grade</th>
                     <th></th>
                   </tr>
                 </thead>

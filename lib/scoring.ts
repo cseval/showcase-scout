@@ -82,10 +82,12 @@ export function computeScores(
 
   const scoredCats = catAvgs.filter((c) => c.avg != null);
   const weightSum = scoredCats.reduce((s, c) => s + c.weight, 0);
+  // Weighted 1-5 mean mapped onto the 20-80 scouting scale:
+  // 1 -> 20, 3 -> 50, 5 -> 80 (MAX_COMPOSITE).
   const composite =
     weightSum > 0
-      ? (scoredCats.reduce((s, c) => s + c.weight * (c.avg as number), 0) / weightSum / 5) *
-        MAX_COMPOSITE
+      ? 20 +
+        (scoredCats.reduce((s, c) => s + c.weight * (c.avg as number), 0) / weightSum - 1) * 15
       : null;
 
   return { catAvgs, categoryAverages, composite };

@@ -174,7 +174,7 @@ function ScoreScreen() {
         </div>
 
         <StatCard
-          label="Composite score (of 80)"
+          label="Scout grade (20–80)"
           value={fmt80(live?.composite)}
           style={{ marginBottom: 16 }}
         />

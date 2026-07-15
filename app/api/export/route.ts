@@ -37,7 +37,7 @@ export async function GET(request: Request) {
     "Score",
     "FB mph",
     "CH mph",
-    "Composite (of 80)",
+    "Grade (20-80)",
     "Notes",
     "Coach",
     "College",
