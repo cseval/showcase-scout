@@ -18,15 +18,7 @@ import { db, eventPath } from "@/lib/firebase";
 import { categoriesFor, SCORE_GUIDE, type PlayerType } from "@/lib/metrics";
 import { trackWrite } from "@/lib/pendingSync";
 import { evaluationCreateSchema } from "@/lib/schemas";
-import {
-  computeScores,
-  fastballRating,
-  fmt,
-  fmt80,
-  playerLabel,
-  speedGapRating,
-  type ScoresMap,
-} from "@/lib/scoring";
+import { computeScores, fmt, fmt80, playerLabel, type ScoresMap } from "@/lib/scoring";
 import type { Player, Team } from "@/lib/types";
 
 const parseMph = (s: string): number | null => {
@@ -196,12 +188,7 @@ function ScoreScreen() {
           return (
             <div className="card" key={cat.name}>
               <div className="cat-head">
-                <h2 style={{ margin: 0 }}>
-                  {cat.name}{" "}
-                  <span className="count" style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--text-muted)", fontWeight: 400 }}>
-                    {Math.round(cat.weight * 100)}%
-                  </span>
-                </h2>
+                <h2 style={{ margin: 0 }}>{cat.name}</h2>
                 <span className="avg">
                   {fmt(ca?.avg)}{" "}
                   <span className="count">
@@ -233,14 +220,6 @@ function ScoreScreen() {
                         placeholder="—"
                       />
                     </div>
-                  </div>
-                  <div className="form-hint" style={{ marginTop: -6, marginBottom: 8 }}>
-                    {highMph != null
-                      ? `Speed rating ${fastballRating(highMph)}/5` +
-                        (lowMph != null
-                          ? ` · gap ${(highMph - lowMph).toFixed(0)} mph rates ${speedGapRating(highMph, lowMph)}/5`
-                          : "")
-                      : "Speeds convert to 1–5 ratings automatically (<50=1 · 50–54=2 · 55–59=3 · 60–62=4 · 63+=5)."}
                   </div>
                 </>
               )}
