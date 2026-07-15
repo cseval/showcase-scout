@@ -1,6 +1,6 @@
 import type { Timestamp } from "firebase/firestore";
 import type { PlayerType } from "./metrics";
-import type { ScoresMap } from "./scoring";
+import type { ScoresMap, VelocityEntry } from "./scoring";
 
 export type Team = {
   id: string;
@@ -29,10 +29,12 @@ export type Evaluation = {
   playerType: PlayerType;
   coachId: string;
   coachEmail: string;
-  coachName: string; // optional "coach or school" label, may be ""
+  coachName: string; // required
+  coachCollege: string; // required
   scores: ScoresMap;
-  categoryAverages: Record<string, number>;
-  composite: number;
+  velocity: VelocityEntry | null; // pitcher evals only
+  categoryAverages: Record<string, number>; // 1-5 per category
+  composite: number; // weighted, 80-point scale
   notes: string;
   createdAt: Timestamp | null;
 };

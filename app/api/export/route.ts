@@ -35,9 +35,12 @@ export async function GET(request: Request) {
     "Category",
     "Skill",
     "Score",
-    "Composite",
+    "FB mph",
+    "CH mph",
+    "Composite (of 80)",
     "Notes",
     "Coach",
+    "College",
     "Timestamp (MT)",
   ];
   const rows: string[] = [header.map(csvField).join(",")];
@@ -59,9 +62,12 @@ export async function GET(request: Request) {
             category,
             skill,
             score,
-            typeof e.composite === "number" ? e.composite.toFixed(2) : "",
+            e.velocity?.highMph ?? "",
+            e.velocity?.lowMph ?? "",
+            typeof e.composite === "number" ? e.composite.toFixed(1) : "",
             (e.notes ?? "").replace(/\n/g, " "),
             e.coachName || e.coachEmail || e.coachId,
+            e.coachCollege ?? "",
             createdAt,
           ]
             .map(csvField)

@@ -1,22 +1,46 @@
-export const POSITION_CATEGORIES = [
-  { name: "Footspeed", skills: ["Arm path", "Leg drive", "Stride", "Path efficiency"] },
-  { name: "Arm Velo", skills: ["Overall strength", "Follow through", "Arm slot", "Leg drive"] },
-  { name: "Hitting for Power", skills: ["Bat path", "Connection", "Load", "Body explosion", "Power ability"] },
-  { name: "Hitting for Contact", skills: ["Adjustability", "Contact ability", "Hands", "Head position", "Pitch selection"] },
-  { name: "Mental", skills: ["Response to failure", "Clutch performance", "Confidence", "Softball IQ", "Competitiveness"] },
-  { name: "Defense", skills: ["Positioning", "Glovework", "Range", "Hands", "Footwork", "Arm strength"] },
-] as const;
-
-export const PITCHER_CATEGORIES = [
-  { name: "Velocity", skills: ["Leg drive", "Core", "Connection"] },
-  { name: "Movement", skills: ["Snap", "Overall movement", "Release point"] },
-  { name: "Command", skills: ["Mechanical consistency", "Spot ability"] },
-  { name: "Mental", skills: ["Response to failure", "Clutch performance", "Confidence", "Softball IQ", "Competitiveness"] },
-] as const;
-
 export type PlayerType = "position" | "pitcher";
 
-export type Category = { name: string; skills: readonly string[] };
+export type Category = {
+  name: string;
+  skills: readonly string[];
+  weight: number; // share of the weighted composite
+};
+
+// Composite is reported on an 80-point scale.
+export const MAX_COMPOSITE = 80;
+
+// 1-5 meaning, shown on scoring screens.
+export const SCORE_GUIDE = "5 elite · 4 great · 3 average · 2 subpar · 1 none";
+
+// Position players: 30% power, 30% contact, 20% defense, 20% mental.
+export const POSITION_CATEGORIES: readonly Category[] = [
+  { name: "Hitting for Power", skills: ["Overall power"], weight: 0.3 },
+  { name: "Hitting for Contact", skills: ["Overall contact"], weight: 0.3 },
+  {
+    name: "Defense",
+    skills: ["Positioning", "Glovework", "Range", "Hands", "Footwork", "Arm strength"],
+    weight: 0.2,
+  },
+  {
+    name: "Mental",
+    skills: ["Response to failure", "Clutch performance", "Confidence", "Softball IQ", "Competitiveness"],
+    weight: 0.2,
+  },
+];
+
+// Pitchers: 35% velocity, 25% movement, 15% command, 25% mental.
+// Velocity combines manually-entered speeds (fastball rating + speed-gap
+// rating, see scoring.ts) with a 1-5 tunneling score.
+export const PITCHER_CATEGORIES: readonly Category[] = [
+  { name: "Velocity", skills: ["Tunneling"], weight: 0.35 },
+  { name: "Movement", skills: ["Overall movement"], weight: 0.25 },
+  { name: "Command", skills: ["Overall command"], weight: 0.15 },
+  {
+    name: "Mental",
+    skills: ["Response to failure", "Clutch performance", "Confidence", "Softball IQ", "Competitiveness"],
+    weight: 0.25,
+  },
+];
 
 export function categoriesFor(type: PlayerType): readonly Category[] {
   return type === "pitcher" ? PITCHER_CATEGORIES : POSITION_CATEGORIES;

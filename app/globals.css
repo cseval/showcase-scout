@@ -367,3 +367,93 @@ td.mono { font-family: var(--font-mono); font-weight: 700; color: var(--navy-800
 @media (min-width: 641px) {
   .mobile-only { display: none; }
 }
+
+/* ---------- Leaderboards report (screen + print) ---------- */
+.report {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 20px 16px 48px;
+  background: var(--white);
+  min-height: 100vh;
+}
+.report-toolbar { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 20px; }
+.report-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 3px solid var(--gold);
+  padding-bottom: 14px;
+  margin-bottom: 20px;
+}
+.report-header img { flex-shrink: 0; height: auto; }
+.report-title { text-align: center; flex: 1; }
+.report-title h1 {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--navy-800);
+  margin: 0;
+  text-transform: uppercase;
+}
+.report-sub { font-size: 14px; font-weight: 600; color: var(--text-secondary); margin-top: 2px; }
+.report-generated { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+
+.board-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+@media (max-width: 700px) {
+  .board-grid { grid-template-columns: 1fr; }
+}
+.board {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  break-inside: avoid;
+}
+.board-head {
+  background: linear-gradient(180deg, var(--navy-900), var(--navy-800));
+  border-bottom: 2px solid var(--gold);
+  padding: 10px 14px;
+}
+.board-head h2 {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--white);
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.board-sub { font-size: 11px; color: rgba(255, 255, 255, 0.7); font-weight: 600; }
+.board table { width: 100%; border-collapse: collapse; }
+.board td { padding: 7px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.board tr:last-child td { border-bottom: none; }
+.board tr:nth-child(even) td { background: var(--cream); }
+.board .b-rank {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--gold);
+  width: 30px;
+  text-align: center;
+}
+.board .b-player { font-weight: 600; color: var(--text-primary); }
+.board .b-team { display: block; font-size: 11px; font-weight: 400; color: var(--text-muted); }
+.board .b-value {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--navy-800);
+  text-align: right;
+  white-space: nowrap;
+}
+.board-empty { padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px; }
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: var(--white) !important; padding: 0; }
+  .report { padding: 0; max-width: none; }
+  .board-grid { gap: 12px; }
+}

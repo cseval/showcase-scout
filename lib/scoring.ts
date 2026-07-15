@@ -1,30 +1,78 @@
-import { categoriesFor, type PlayerType } from "./metrics";
+import { categoriesFor, MAX_COMPOSITE, type PlayerType } from "./metrics";
 
 // Nested map: category name -> skill name -> 1..5
 export type ScoresMap = Record<string, Record<string, number>>;
 
+// Manually-entered pitch speeds (mph). Null = not recorded.
+export type VelocityEntry = {
+  highMph: number | null; // fastball / rise
+  lowMph: number | null; // change up
+};
+
 export type CategoryAvg = {
   name: string;
-  avg: number | null;
+  weight: number;
+  avg: number | null; // 1-5
   scored: number;
   total: number;
 };
 
 export type ComputedScores = {
   catAvgs: CategoryAvg[];
-  categoryAverages: Record<string, number>; // only non-null categories
-  composite: number | null;
+  categoryAverages: Record<string, number>; // only non-null categories, 1-5
+  composite: number | null; // weighted, on the 80-point scale
 };
 
 const mean = (nums: number[]): number | null =>
   nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null;
 
-export function computeScores(type: PlayerType, scores: ScoresMap): ComputedScores {
+// Fastball speed -> 1-5 rating (spec: <50=1, 50-54=2, 55-59=3, 60-62=4, 63+=5).
+export function fastballRating(mph: number): number {
+  if (mph >= 63) return 5;
+  if (mph >= 60) return 4;
+  if (mph >= 55) return 3;
+  if (mph >= 50) return 2;
+  return 1;
+}
+
+// Fastball-to-changeup differential -> 1-5 rating (~10+ mph gap is plus).
+export function speedGapRating(highMph: number, lowMph: number): number {
+  const gap = highMph - lowMph;
+  if (gap >= 13) return 5;
+  if (gap >= 10) return 4;
+  if (gap >= 7) return 3;
+  if (gap >= 4) return 2;
+  return 1;
+}
+
+/**
+ * Category average = mean of its 1-5 components; for the pitcher Velocity
+ * category the derived fastball + speed-gap ratings count as components
+ * alongside the tunneling score. Composite = weighted mean of scored
+ * categories (weights renormalized over what's scored), scaled to 80.
+ */
+export function computeScores(
+  type: PlayerType,
+  scores: ScoresMap,
+  velocity?: VelocityEntry | null
+): ComputedScores {
   const catAvgs: CategoryAvg[] = categoriesFor(type).map((cat) => {
     const vals = cat.skills
       .map((skill) => scores[cat.name]?.[skill])
       .filter((v): v is number => v != null);
-    return { name: cat.name, avg: mean(vals), scored: vals.length, total: cat.skills.length };
+    let total = cat.skills.length;
+
+    if (type === "pitcher" && cat.name === "Velocity") {
+      total += 2; // fastball rating + speed-gap rating
+      if (velocity?.highMph != null) {
+        vals.push(fastballRating(velocity.highMph));
+        if (velocity.lowMph != null) {
+          vals.push(speedGapRating(velocity.highMph, velocity.lowMph));
+        }
+      }
+    }
+
+    return { name: cat.name, weight: cat.weight, avg: mean(vals), scored: vals.length, total };
   });
 
   const categoryAverages: Record<string, number> = {};
@@ -32,13 +80,23 @@ export function computeScores(type: PlayerType, scores: ScoresMap): ComputedScor
     if (c.avg != null) categoryAverages[c.name] = c.avg;
   }
 
-  // Categories are equally weighted regardless of skill count.
-  const composite = mean(catAvgs.filter((c) => c.avg != null).map((c) => c.avg as number));
+  const scoredCats = catAvgs.filter((c) => c.avg != null);
+  const weightSum = scoredCats.reduce((s, c) => s + c.weight, 0);
+  const composite =
+    weightSum > 0
+      ? (scoredCats.reduce((s, c) => s + c.weight * (c.avg as number), 0) / weightSum / 5) *
+        MAX_COMPOSITE
+      : null;
+
   return { catAvgs, categoryAverages, composite };
 }
 
 export const fmt = (n: number | null | undefined): string =>
   n == null ? "—" : n.toFixed(2);
+
+// Composite on the 80-point scale — one decimal.
+export const fmt80 = (n: number | null | undefined): string =>
+  n == null ? "—" : n.toFixed(1);
 
 export function playerLabel(p: { jerseyNumber?: string | null; name?: string | null }): string {
   return [p.jerseyNumber ? `#${p.jerseyNumber}` : null, p.name || null]

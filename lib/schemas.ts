@@ -37,8 +37,15 @@ export const evaluationCreateSchema = z.object({
   playerType: z.enum(["position", "pitcher"]),
   coachId: z.string().min(1),
   coachEmail: z.string(),
-  coachName: z.string(),
+  coachName: z.string().trim().min(1, "Coach name is required"),
+  coachCollege: z.string().trim().min(1, "College is required"),
   scores: scoresMapSchema,
+  velocity: z
+    .object({
+      highMph: z.number().min(20).max(90).nullable(),
+      lowMph: z.number().min(20).max(90).nullable(),
+    })
+    .nullable(),
   categoryAverages: z.record(z.string(), z.number()),
   composite: z.number().gt(0),
   notes: z.string(),

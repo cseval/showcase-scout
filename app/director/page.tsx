@@ -19,7 +19,7 @@ import { TypeBadge } from "@/components/Badge";
 import StatCard from "@/components/StatCard";
 import { db, eventPath } from "@/lib/firebase";
 import type { PlayerType } from "@/lib/metrics";
-import { fmt, playerLabel } from "@/lib/scoring";
+import { fmt80, playerLabel } from "@/lib/scoring";
 import type { Evaluation, Player } from "@/lib/types";
 
 const PIN_KEY = "directorPin";
@@ -266,6 +266,13 @@ function DirectorScreen({ pin }: { pin: string }) {
           <h1>Showcase selection</h1>
           <div className="dashboard-actions">
             <button
+              className="btn btn-secondary btn-sm"
+              disabled={evals.length === 0}
+              onClick={() => router.push("/director/leaderboards")}
+            >
+              Leaderboards
+            </button>
+            <button
               className="btn btn-primary btn-sm"
               disabled={evals.length === 0}
               onClick={exportCSV}
@@ -325,7 +332,7 @@ function DirectorScreen({ pin }: { pin: string }) {
                   <span className="rc-player">
                     {playerLabel({ jerseyNumber: r.playerNumber, name: r.playerName }) || "—"}
                   </span>
-                  <span className="rc-comp">{fmt(r.avgComposite)}</span>
+                  <span className="rc-comp">{fmt80(r.avgComposite)}</span>
                 </div>
                 <div className="rc-meta">
                   <TypeBadge type={r.playerType} short />
@@ -388,7 +395,7 @@ function DirectorScreen({ pin }: { pin: string }) {
                       </td>
                       <td className="mono">{r.count}</td>
                       <td className="mono">{r.skillCount}</td>
-                      <td className="mono">{fmt(r.avgComposite)}</td>
+                      <td className="mono">{fmt80(r.avgComposite)}</td>
                       <td style={{ whiteSpace: "nowrap" }}>
                         <button
                           className="btn btn-secondary btn-sm"
