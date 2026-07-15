@@ -1,4 +1,4 @@
-import { categoriesFor, MAX_COMPOSITE, type PlayerType } from "./metrics";
+import { categoriesFor, type PlayerType } from "./metrics";
 
 // Nested map: category name -> skill name -> 1..5
 export type ScoresMap = Record<string, Record<string, number>>;
