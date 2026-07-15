@@ -10,7 +10,16 @@ export type Category = {
 export const MAX_COMPOSITE = 80;
 
 // 1-5 meaning, shown on scoring screens.
-export const SCORE_GUIDE = "5 elite · 4 great · 3 average · 2 subpar · 1 none";
+export const SCORE_GUIDE = "5 elite · 4 great · 3 good · 2 below average · 1 bad / no skill";
+
+// Short per-button labels (index = score).
+export const SCORE_LABELS: Record<number, string> = {
+  1: "Bad",
+  2: "Below avg",
+  3: "Good",
+  4: "Great",
+  5: "Elite",
+};
 
 // Position players: 30% power, 30% contact, 20% defense, 20% mental.
 export const POSITION_CATEGORIES: readonly Category[] = [

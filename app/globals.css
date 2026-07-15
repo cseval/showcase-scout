@@ -92,6 +92,35 @@ body {
   flex-shrink: 0;
 }
 .appbar .spacer { flex: 1; }
+.appbar .help-btn {
+  background: none;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: var(--white);
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.appbar .help-btn:hover { background: rgba(255, 255, 255, 0.12); }
+
+/* Help sheet + welcome card */
+.help-item { font-size: 14px; color: var(--text-secondary); margin-bottom: 12px; line-height: 1.45; }
+.help-item strong { display: block; color: var(--text-primary); font-size: 14px; margin-bottom: 2px; }
+
+.welcome-card {
+  background: var(--info-bg);
+  border: 1px solid var(--info);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  margin: 16px 0;
+}
+.welcome-card h2 { font-family: var(--font-display); font-size: 16px; font-weight: 800; color: var(--info-text); margin: 0 0 8px; }
+.welcome-card .w-step { display: flex; gap: 8px; font-size: 14px; color: var(--text-primary); margin-bottom: 6px; }
+.welcome-card .w-num { font-family: var(--font-mono); font-weight: 700; color: var(--info); }
+.welcome-card .btn { margin-top: 8px; }
 
 .page-header { display: flex; justify-content: space-between; align-items: center; margin: 24px 0 16px; gap: 12px; }
 .page-header h1 { font-family: var(--font-display); font-size: 26px; font-weight: 700; letter-spacing: -0.03em; color: var(--navy-800); margin: 0; }
@@ -242,7 +271,15 @@ body {
 .skill-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--border); }
 .skill-row:last-child { border-bottom: none; }
 .skill-row .sname { font-size: 14px; flex: 1; }
-.score-btns { display: flex; gap: 5px; }
+.score-btns { display: flex; gap: 5px; align-items: flex-start; }
+.score-btn-col { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 36px; }
+.score-btn-label {
+  font-size: 8.5px;
+  line-height: 1.15;
+  color: var(--text-muted);
+  text-align: center;
+  letter-spacing: 0.01em;
+}
 .score-btn {
   width: 36px;
   height: 36px;
