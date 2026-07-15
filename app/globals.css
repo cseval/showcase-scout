@@ -452,8 +452,16 @@ td.mono { font-family: var(--font-mono); font-weight: 700; color: var(--navy-800
 .board-empty { padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px; }
 
 @media print {
+  /* Keep brand colors on paper — browsers strip backgrounds by default. */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
   .no-print { display: none !important; }
   body { background: var(--white) !important; padding: 0; }
   .report { padding: 0; max-width: none; }
   .board-grid { gap: 12px; }
+  /* Solid navy fallback — some print engines drop gradients even with exact. */
+  .board-head { background: var(--navy-800) !important; }
+  .board tr:nth-child(even) td { background: var(--cream) !important; }
 }
