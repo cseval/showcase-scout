@@ -74,26 +74,19 @@ function buildBoards(evals: Evaluation[]): Board[] {
   const pitchers = entries.filter((e) => e.type === "pitcher");
   const hitters = entries.filter((e) => e.type === "position");
 
+  // Rendered row-major into a two-column grid:
+  //   Overall Hitting | Overall Pitcher
+  //   Hitting Power   | Pitching Velo
+  //   Hitting Contact | Pitching Movement
   return [
     {
-      title: "Pitching Velo",
-      subtitle: "Average fastball / rise (mph)",
+      title: "Overall Hitting",
+      subtitle: "Weighted composite (of 80)",
       rows: top10(
-        pitchers.map((p) => ({
-          key: p.key, label: p.label, team: p.team,
-          value: p.avgHighMph != null ? `${p.avgHighMph.toFixed(1)} mph` : "",
-          sort: p.avgHighMph,
-        }))
-      ),
-    },
-    {
-      title: "Pitching Movement",
-      subtitle: "Average movement score (1–5)",
-      rows: top10(
-        pitchers.map((p) => ({
-          key: p.key, label: p.label, team: p.team,
-          value: fmt(p.catAvg("Movement")),
-          sort: p.catAvg("Movement"),
+        hitters.map((h) => ({
+          key: h.key, label: h.label, team: h.team,
+          value: fmt80(h.avgComposite),
+          sort: h.avgComposite,
         }))
       ),
     },
@@ -120,6 +113,17 @@ function buildBoards(evals: Evaluation[]): Board[] {
       ),
     },
     {
+      title: "Pitching Velo",
+      subtitle: "Average fastball / rise (mph)",
+      rows: top10(
+        pitchers.map((p) => ({
+          key: p.key, label: p.label, team: p.team,
+          value: p.avgHighMph != null ? `${p.avgHighMph.toFixed(1)} mph` : "",
+          sort: p.avgHighMph,
+        }))
+      ),
+    },
+    {
       title: "Hitting Contact",
       subtitle: "Average contact score (1–5)",
       rows: top10(
@@ -131,13 +135,13 @@ function buildBoards(evals: Evaluation[]): Board[] {
       ),
     },
     {
-      title: "Overall Hitting",
-      subtitle: "Weighted composite (of 80)",
+      title: "Pitching Movement",
+      subtitle: "Average movement score (1–5)",
       rows: top10(
-        hitters.map((h) => ({
-          key: h.key, label: h.label, team: h.team,
-          value: fmt80(h.avgComposite),
-          sort: h.avgComposite,
+        pitchers.map((p) => ({
+          key: p.key, label: p.label, team: p.team,
+          value: fmt(p.catAvg("Movement")),
+          sort: p.catAvg("Movement"),
         }))
       ),
     },
