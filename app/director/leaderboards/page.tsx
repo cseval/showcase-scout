@@ -178,7 +178,7 @@ function LeaderboardsScreen() {
       </div>
 
       <div className="report-header">
-        <Image src="/tc-fastpitch.png" alt="Triple Crown Fastpitch" width={72} height={72} />
+        <Image src="/summer-nationals.png" alt="Summer Nationals Myrtle Beach" width={84} height={84} />
         <div className="report-title">
           <h1>East Coast Summer Nationals</h1>
           <div className="report-sub">14U Early Identifier · Top 10 Leaderboards</div>
