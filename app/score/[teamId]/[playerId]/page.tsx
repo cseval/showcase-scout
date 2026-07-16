@@ -100,16 +100,26 @@ function ScoreScreen() {
 
   const activeType: PlayerType = evalType ?? player?.playerType ?? "position";
 
+  // An evaluation's rubric is fixed. When opened from "Your evaluations", the
+  // toggle switches between editing that saved eval (its own rubric) and
+  // drafting a NEW eval for the other role — flipping back re-attaches and
+  // restores the saved scores, so it can never create a duplicate.
+  const editingSaved = origEval != null && activeType === origEval.playerType;
+
   const switchType = (t: PlayerType) => {
     if (t === activeType) return;
     setEvalType(t);
-    setScores({}); // different rubric — start clean
-    setHighMphStr("");
-    setLowMphStr("");
-    // An evaluation's rubric is fixed: switching while editing detaches into a
-    // NEW evaluation for the other role instead of converting the saved one.
-    if (editId) {
-      router.replace(`/score/${teamId}/${playerId}`, { scroll: false });
+    if (origEval && t === origEval.playerType) {
+      // Back to the saved eval's rubric — restore what was saved.
+      setScores(origEval.scores ?? {});
+      setHighMphStr(origEval.velocity?.highMph != null ? String(origEval.velocity.highMph) : "");
+      setLowMphStr(origEval.velocity?.lowMph != null ? String(origEval.velocity.lowMph) : "");
+      setNotes(origEval.notes ?? "");
+    } else {
+      setScores({}); // different rubric — start clean
+      setHighMphStr("");
+      setLowMphStr("");
+      if (origEval) setNotes("");
     }
   };
 
@@ -172,13 +182,14 @@ function ScoreScreen() {
         })
       );
     }
-    const evalRef = editId
-      ? doc(db, eventPath("evaluations", editId))
-      : doc(collection(db, eventPath("evaluations")));
+    const evalRef =
+      editingSaved && editId
+        ? doc(db, eventPath("evaluations", editId))
+        : doc(collection(db, eventPath("evaluations")));
     trackWrite(
       setDoc(evalRef, {
         ...parsed.data,
-        createdAt: (editId && origEval?.createdAt) || serverTimestamp(),
+        createdAt: (editingSaved && origEval?.createdAt) || serverTimestamp(),
       })
     );
     localStorage.setItem("coachName", coachName.trim());
@@ -207,9 +218,11 @@ function ScoreScreen() {
           <h1>{playerLabel({ jerseyNumber: pNum.trim() || null, name: pName.trim() || null }) || "Player"}</h1>
           <TypeBadge type={activeType} />
         </div>
-        {editId && (
+        {origEval && (
           <div className="page-sub">
-            Editing your saved evaluation — changes overwrite it.
+            {editingSaved
+              ? "Editing your saved evaluation — changes overwrite it."
+              : "New evaluation for her other role — your saved one stays as is."}
           </div>
         )}
 
@@ -258,8 +271,8 @@ function ScoreScreen() {
               </button>
             </div>
             <div className="form-hint">
-              {editId
-                ? "Switching starts a new evaluation for her other role — this saved one stays as is."
+              {origEval
+                ? "Your saved evaluation keeps its role — the other side of this toggle is a new evaluation."
                 : "Score the same player separately under each rubric — switching clears unsaved scores."}
             </div>
           </div>
@@ -369,7 +382,7 @@ function ScoreScreen() {
           <button className="btn btn-primary btn-block" disabled={!canSave} onClick={save}>
             {live?.composite != null && !coachComplete
               ? "Enter coach name & college to save"
-              : editId
+              : editingSaved
                 ? "Update evaluation"
                 : "Save evaluation"}
           </button>
