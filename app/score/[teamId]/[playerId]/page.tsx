@@ -3,12 +3,14 @@
 import {
   collection,
   doc,
+  getDoc,
   onSnapshot,
   serverTimestamp,
   setDoc,
+  updateDoc,
 } from "firebase/firestore";
-import { useParams, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import AppBar from "@/components/AppBar";
 import { RequireAuth, useAuth } from "@/components/AuthProvider";
 import { TypeBadge } from "@/components/Badge";
@@ -19,7 +21,7 @@ import { categoriesFor, SCORE_GUIDE, type PlayerType } from "@/lib/metrics";
 import { trackWrite } from "@/lib/pendingSync";
 import { evaluationCreateSchema } from "@/lib/schemas";
 import { computeScores, fmt, fmt80, playerLabel, type ScoresMap } from "@/lib/scoring";
-import type { Player, Team } from "@/lib/types";
+import type { Evaluation, Player, Team } from "@/lib/types";
 
 const parseMph = (s: string): number | null => {
   const n = parseFloat(s);
@@ -30,6 +32,9 @@ function ScoreScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const { teamId, playerId } = useParams<{ teamId: string; playerId: string }>();
+  const searchParams = useSearchParams();
+  // Editing an existing evaluation (opened from "Your evaluations").
+  const editId = searchParams.get("edit");
 
   const [team, setTeam] = useState<Team | null>(null);
   const [player, setPlayer] = useState<Player | null>(null);
@@ -42,14 +47,56 @@ function ScoreScreen() {
   const [notes, setNotes] = useState("");
   const [coachName, setCoachName] = useState("");
   const [coachCollege, setCoachCollege] = useState("");
+  // Player identity, editable right on the scoring screen (fixes "forgot the
+  // number/name" after the fact).
+  const [pNum, setPNum] = useState("");
+  const [pName, setPName] = useState("");
+  const identitySeeded = useRef(false);
+  const [origEval, setOrigEval] = useState<Evaluation | null>(null);
 
   // Remembered per device so a coach types them once, not on every eval.
   useEffect(() => {
     queueMicrotask(() => {
-      setCoachName(localStorage.getItem("coachName") ?? "");
-      setCoachCollege(localStorage.getItem("coachCollege") ?? "");
+      setCoachName((prev) => prev || (localStorage.getItem("coachName") ?? ""));
+      setCoachCollege((prev) => prev || (localStorage.getItem("coachCollege") ?? ""));
     });
   }, []);
+
+  useEffect(() => {
+    return onSnapshot(doc(db, eventPath("teams", teamId)), (snap) => {
+      if (snap.exists()) setTeam({ id: snap.id, ...snap.data() } as Team);
+    });
+  }, [teamId]);
+
+  useEffect(() => {
+    return onSnapshot(doc(db, eventPath("teams", teamId, "players", playerId)), (snap) => {
+      if (!snap.exists()) return;
+      const p = { id: snap.id, ...snap.data() } as Player;
+      setPlayer(p);
+      if (!identitySeeded.current) {
+        identitySeeded.current = true;
+        setPNum(p.jerseyNumber ?? "");
+        setPName(p.name ?? "");
+      }
+    });
+  }, [teamId, playerId]);
+
+  // Edit mode: prefill everything from the saved evaluation.
+  useEffect(() => {
+    if (!editId) return;
+    getDoc(doc(db, eventPath("evaluations", editId))).then((snap) => {
+      if (!snap.exists()) return;
+      const e = { id: snap.id, ...snap.data() } as Evaluation;
+      setOrigEval(e);
+      setEvalType(e.playerType);
+      setScores(e.scores ?? {});
+      setHighMphStr(e.velocity?.highMph != null ? String(e.velocity.highMph) : "");
+      setLowMphStr(e.velocity?.lowMph != null ? String(e.velocity.lowMph) : "");
+      setNotes(e.notes ?? "");
+      if (e.coachName) setCoachName(e.coachName);
+      if (e.coachCollege) setCoachCollege(e.coachCollege);
+    });
+  }, [editId]);
 
   const activeType: PlayerType = evalType ?? player?.playerType ?? "position";
 
@@ -60,18 +107,6 @@ function ScoreScreen() {
     setHighMphStr("");
     setLowMphStr("");
   };
-
-  useEffect(() => {
-    return onSnapshot(doc(db, eventPath("teams", teamId)), (snap) => {
-      if (snap.exists()) setTeam({ id: snap.id, ...snap.data() } as Team);
-    });
-  }, [teamId]);
-
-  useEffect(() => {
-    return onSnapshot(doc(db, eventPath("teams", teamId, "players", playerId)), (snap) => {
-      if (snap.exists()) setPlayer({ id: snap.id, ...snap.data() } as Player);
-    });
-  }, [teamId, playerId]);
 
   const highMph = parseMph(highMphStr);
   const lowMph = parseMph(lowMphStr);
@@ -94,17 +129,21 @@ function ScoreScreen() {
     });
   };
 
+  const identityComplete = pNum.trim() !== "" || pName.trim() !== "";
   const coachComplete = coachName.trim() !== "" && coachCollege.trim() !== "";
-  const canSave = live?.composite != null && coachComplete;
+  const canSave = live?.composite != null && coachComplete && identityComplete;
 
   const save = () => {
     if (!user || !player || !team || !canSave || live?.composite == null) return;
+    const jerseyNumber = pNum.trim() || null;
+    const name = pName.trim() || null;
+
     const evalData = {
       teamId,
       teamName: team.name,
       playerId,
-      playerNumber: player.jerseyNumber,
-      playerName: player.name,
+      playerNumber: jerseyNumber,
+      playerName: name,
       playerType: activeType,
       coachId: user.uid,
       coachEmail: user.email ?? "",
@@ -120,16 +159,31 @@ function ScoreScreen() {
     if (!parsed.success) return;
 
     // Fire-and-forget: local write success is success (offline-tolerant).
-    const evalRef = doc(collection(db, eventPath("evaluations")));
-    trackWrite(setDoc(evalRef, { ...parsed.data, createdAt: serverTimestamp() }));
+    if (jerseyNumber !== player.jerseyNumber || name !== player.name) {
+      trackWrite(
+        updateDoc(doc(db, eventPath("teams", teamId, "players", playerId)), {
+          jerseyNumber,
+          name,
+        })
+      );
+    }
+    const evalRef = editId
+      ? doc(db, eventPath("evaluations", editId))
+      : doc(collection(db, eventPath("evaluations")));
+    trackWrite(
+      setDoc(evalRef, {
+        ...parsed.data,
+        createdAt: (editId && origEval?.createdAt) || serverTimestamp(),
+      })
+    );
     localStorage.setItem("coachName", coachName.trim());
     localStorage.setItem("coachCollege", coachCollege.trim());
 
-    const label = playerLabel(player) || "player";
+    const label = playerLabel({ jerseyNumber, name }) || "player";
     router.push(`/teams/${teamId}?saved=${encodeURIComponent(label)}`);
   };
 
-  if (!player) {
+  if (!player || (editId && !origEval)) {
     return (
       <>
         <AppBar sub={team?.name} onBack={() => router.push(`/teams/${teamId}`)} />
@@ -145,8 +199,40 @@ function ScoreScreen() {
       <AppBar sub={team?.name} onBack={() => router.push(`/teams/${teamId}`)} />
       <div className="tcs-shell">
         <div className="page-header">
-          <h1>{playerLabel(player) || "Player"}</h1>
+          <h1>{playerLabel({ jerseyNumber: pNum.trim() || null, name: pName.trim() || null }) || "Player"}</h1>
           <TypeBadge type={activeType} />
+        </div>
+        {editId && (
+          <div className="page-sub">
+            Editing your saved evaluation — changes overwrite it.
+          </div>
+        )}
+
+        <div className="card">
+          <div style={{ display: "flex", gap: 10 }}>
+            <div className="form-group" style={{ width: 90 }}>
+              <label htmlFor="pnum">Number</label>
+              <input
+                id="pnum"
+                value={pNum}
+                onChange={(e) => setPNum(e.target.value)}
+                placeholder="—"
+                inputMode="numeric"
+              />
+            </div>
+            <div className="form-group" style={{ flex: 1 }}>
+              <label htmlFor="pname">Name</label>
+              <input
+                id="pname"
+                value={pName}
+                onChange={(e) => setPName(e.target.value)}
+                placeholder="If known"
+              />
+            </div>
+          </div>
+          <div className="form-hint" style={{ marginTop: -6 }}>
+            Fix or fill these any time — at least one is required.
+          </div>
         </div>
 
         <div className="card">
@@ -198,30 +284,28 @@ function ScoreScreen() {
               </div>
 
               {isVelocity && (
-                <>
-                  <div style={{ display: "flex", gap: 10 }}>
-                    <div className="form-group" style={{ flex: 1 }}>
-                      <label htmlFor="highMph">Fastball / rise (mph)</label>
-                      <input
-                        id="highMph"
-                        inputMode="decimal"
-                        value={highMphStr}
-                        onChange={(e) => setHighMphStr(e.target.value)}
-                        placeholder="—"
-                      />
-                    </div>
-                    <div className="form-group" style={{ flex: 1 }}>
-                      <label htmlFor="lowMph">Change up (mph)</label>
-                      <input
-                        id="lowMph"
-                        inputMode="decimal"
-                        value={lowMphStr}
-                        onChange={(e) => setLowMphStr(e.target.value)}
-                        placeholder="—"
-                      />
-                    </div>
+                <div style={{ display: "flex", gap: 10 }}>
+                  <div className="form-group" style={{ flex: 1 }}>
+                    <label htmlFor="highMph">Fastball / rise (mph)</label>
+                    <input
+                      id="highMph"
+                      inputMode="decimal"
+                      value={highMphStr}
+                      onChange={(e) => setHighMphStr(e.target.value)}
+                      placeholder="—"
+                    />
                   </div>
-                </>
+                  <div className="form-group" style={{ flex: 1 }}>
+                    <label htmlFor="lowMph">Change up (mph)</label>
+                    <input
+                      id="lowMph"
+                      inputMode="decimal"
+                      value={lowMphStr}
+                      onChange={(e) => setLowMphStr(e.target.value)}
+                      placeholder="—"
+                    />
+                  </div>
+                </div>
               )}
 
               {cat.skills.map((skill) => (
@@ -277,11 +361,11 @@ function ScoreScreen() {
 
         <div className="sticky-actions">
           <button className="btn btn-primary btn-block" disabled={!canSave} onClick={save}>
-            {live?.composite == null
-              ? "Save evaluation"
-              : coachComplete
-                ? "Save evaluation"
-                : "Enter coach name & college to save"}
+            {live?.composite != null && !coachComplete
+              ? "Enter coach name & college to save"
+              : editId
+                ? "Update evaluation"
+                : "Save evaluation"}
           </button>
         </div>
       </div>
@@ -292,7 +376,9 @@ function ScoreScreen() {
 export default function ScorePage() {
   return (
     <RequireAuth>
-      <ScoreScreen />
+      <Suspense fallback={<div className="loading">Loading…</div>}>
+        <ScoreScreen />
+      </Suspense>
     </RequireAuth>
   );
 }

@@ -21,7 +21,11 @@ service cloud.firestore {
             && request.resource.data.playerType in ['position','pitcher']
             && request.resource.data.createdBy == request.auth.uid
             && request.resource.data.mergedInto == null;
-          allow update: if false;                  // merge runs via admin SDK
+          // Coaches may fix a player's number/name (nothing else).
+          allow update: if signedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['jerseyNumber','name'])
+            && (request.resource.data.jerseyNumber is string && request.resource.data.jerseyNumber.size() > 0
+                || request.resource.data.name is string && request.resource.data.name.size() > 0);
           allow delete: if false;
         }
       }
@@ -32,7 +36,12 @@ service cloud.firestore {
           && request.resource.data.coachId == request.auth.uid
           && request.resource.data.composite is number
           && request.resource.data.composite > 0;
-        allow update: if false;                    // merge runs via admin SDK
+        // A coach may edit their own evaluation (merge also runs via admin SDK).
+        allow update: if signedIn()
+          && resource.data.coachId == request.auth.uid
+          && request.resource.data.coachId == request.auth.uid
+          && request.resource.data.composite is number
+          && request.resource.data.composite > 0;
         allow delete: if false;
       }
 

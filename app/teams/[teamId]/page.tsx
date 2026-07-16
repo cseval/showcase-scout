@@ -14,7 +14,9 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import AppBar from "@/components/AppBar";
 import { RequireAuth, useAuth } from "@/components/AuthProvider";
+import { TypeBadge } from "@/components/Badge";
 import PlayerRow from "@/components/PlayerRow";
+import { fmt80 } from "@/lib/scoring";
 import { db, eventPath } from "@/lib/firebase";
 import type { PlayerType } from "@/lib/metrics";
 import { trackWrite } from "@/lib/pendingSync";
@@ -83,6 +85,15 @@ function RosterScreen() {
     for (const e of myEvals) counts[e.playerId] = (counts[e.playerId] ?? 0) + 1;
     return counts;
   }, [myEvals]);
+
+  // Newest first; evals still awaiting server ack (null createdAt) on top.
+  const myEvalsSorted = useMemo(
+    () =>
+      [...myEvals].sort(
+        (a, b) => (b.createdAt?.toMillis() ?? Infinity) - (a.createdAt?.toMillis() ?? Infinity)
+      ),
+    [myEvals]
+  );
 
   const canAdd = newNum.trim() !== "" || newName.trim() !== "";
 
@@ -177,6 +188,27 @@ function RosterScreen() {
                 evalCount={evalCounts[p.id] ?? 0}
                 onClick={() => router.push(`/score/${teamId}/${p.id}`)}
               />
+            ))}
+          </div>
+        )}
+
+        {myEvalsSorted.length > 0 && (
+          <div className="card">
+            <h2>Your evaluations</h2>
+            <div className="form-hint" style={{ marginTop: -8, marginBottom: 10 }}>
+              Tap one to edit it — scores, notes, or the player&apos;s number/name.
+            </div>
+            {myEvalsSorted.map((e) => (
+              <button
+                key={e.id}
+                className="player-row"
+                onClick={() => router.push(`/score/${teamId}/${e.playerId}?edit=${e.id}`)}
+              >
+                <span className="pnum">{e.playerNumber ? `#${e.playerNumber}` : "—"}</span>
+                <span className="pname">{e.playerName || <em>Name unknown</em>}</span>
+                <TypeBadge type={e.playerType} />
+                <span className="badge badge-success">{fmt80(e.composite)}</span>
+              </button>
             ))}
           </div>
         )}

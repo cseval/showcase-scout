@@ -29,8 +29,13 @@ function HelpSheet({ onClose }: { onClose: () => void }) {
         </div>
         <div className="help-item">
           <strong>Saw her again later?</strong>
-          Open the player and submit a new evaluation — there&apos;s no editing.
-          Scores average across all evaluations and all coaches.
+          Open the player and submit a new evaluation — scores average across all
+          evaluations and all coaches.
+        </div>
+        <div className="help-item">
+          <strong>Need to fix something?</strong>
+          Your evaluations are listed at the bottom of the team page — tap one to
+          edit its scores, notes, or the player&apos;s number/name.
         </div>
         <div className="help-item">
           <strong>Pitcher who also hits?</strong>
