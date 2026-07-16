@@ -15,12 +15,20 @@ import AppBar from "@/components/AppBar";
 import { RequireAuth, useAuth } from "@/components/AuthProvider";
 import { TypeBadge } from "@/components/Badge";
 import ScoreButtons from "@/components/ScoreButtons";
+import ScoreSlider from "@/components/ScoreSlider";
 import StatCard from "@/components/StatCard";
 import { db, eventPath } from "@/lib/firebase";
 import { categoriesFor, SCORE_GUIDE, type PlayerType } from "@/lib/metrics";
 import { trackWrite } from "@/lib/pendingSync";
 import { evaluationCreateSchema } from "@/lib/schemas";
-import { computeScores, fmt, fmt80, playerLabel, type ScoresMap } from "@/lib/scoring";
+import {
+  computeScores,
+  fiveToSlider,
+  fmt,
+  fmt80,
+  playerLabel,
+  type ScoresMap,
+} from "@/lib/scoring";
 import type { Evaluation, Player, Team } from "@/lib/types";
 
 const parseMph = (s: string): number | null => {
@@ -295,7 +303,9 @@ function ScoreScreen() {
               <div className="cat-head">
                 <h2 style={{ margin: 0 }}>{cat.name}</h2>
                 <span className="avg">
-                  {fmt(ca?.avg)}{" "}
+                  {cat.slider && cat.skills.length === 1 && ca?.avg != null
+                    ? `${fiveToSlider(ca.avg).toFixed(1)} / 10`
+                    : fmt(ca?.avg)}{" "}
                   <span className="count">
                     {ca?.scored ?? 0}/{ca?.total ?? cat.skills.length}
                   </span>
@@ -327,15 +337,27 @@ function ScoreScreen() {
                 </div>
               )}
 
-              {cat.skills.map((skill) => (
-                <div className="skill-row" key={skill}>
-                  <span className="sname">{skill}</span>
-                  <ScoreButtons
-                    value={scores[cat.name]?.[skill] ?? null}
-                    onChange={(v) => setSkill(cat.name, skill, v)}
-                  />
-                </div>
-              ))}
+              {cat.skills.map((skill) =>
+                cat.slider?.skill === skill ? (
+                  <div className="skill-row-slider" key={skill}>
+                    <span className="sname">{skill}</span>
+                    <ScoreSlider
+                      value={scores[cat.name]?.[skill] ?? null}
+                      onChange={(v) => setSkill(cat.name, skill, v)}
+                      minLabel={cat.slider.minLabel}
+                      maxLabel={cat.slider.maxLabel}
+                    />
+                  </div>
+                ) : (
+                  <div className="skill-row" key={skill}>
+                    <span className="sname">{skill}</span>
+                    <ScoreButtons
+                      value={scores[cat.name]?.[skill] ?? null}
+                      onChange={(v) => setSkill(cat.name, skill, v)}
+                    />
+                  </div>
+                )
+              )}
             </div>
           );
         })}

@@ -26,6 +26,11 @@ export type ComputedScores = {
 const mean = (nums: number[]): number | null =>
   nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null;
 
+// Slider skills capture 1-10; internally everything weighs on the 1-5 scale.
+// Endpoints pin exactly (1 -> 1, 10 -> 5); steps are evenly spaced (4/9 each).
+export const sliderToFive = (v: number): number => 1 + ((v - 1) * 4) / 9;
+export const fiveToSlider = (v: number): number => 1 + ((v - 1) * 9) / 4;
+
 // Fastball speed -> 1-5 rating (spec: <50=1, 50-54=2, 55-59=3, 60-62=4, 63+=5).
 export function fastballRating(mph: number): number {
   if (mph >= 63) return 5;
@@ -58,7 +63,12 @@ export function computeScores(
 ): ComputedScores {
   const catAvgs: CategoryAvg[] = categoriesFor(type).map((cat) => {
     const vals = cat.skills
-      .map((skill) => scores[cat.name]?.[skill])
+      .map((skill) => {
+        const v = scores[cat.name]?.[skill];
+        if (v == null) return null;
+        // Slider skills are stored 1-10; convert to the 1-5 weighting scale.
+        return cat.slider?.skill === skill ? sliderToFive(v) : v;
+      })
       .filter((v): v is number => v != null);
     let total = cat.skills.length;
 

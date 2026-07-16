@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-const scoreValue = z.number().int().min(1).max(5);
+// 1-5 for button skills; slider skills store 1-10 raw.
+const scoreValue = z.number().int().min(1).max(10);
 
 // category -> skill -> 1..5
 export const scoresMapSchema = z.record(z.string(), z.record(z.string(), scoreValue));

@@ -1,9 +1,16 @@
 export type PlayerType = "position" | "pitcher";
 
+export type SliderSpec = {
+  skill: string; // which skill in the category uses the 1-10 slider
+  minLabel: string;
+  maxLabel: string;
+};
+
 export type Category = {
   name: string;
   skills: readonly string[];
   weight: number; // share of the weighted composite
+  slider?: SliderSpec; // single-capture categories score on a 1-10 slider
 };
 
 // Composite is reported as a 20-80 scout grade (baseball scouting scale):
@@ -24,8 +31,18 @@ export const SCORE_LABELS: Record<number, string> = {
 
 // Position players: 30% power, 30% contact, 20% defense, 20% mental.
 export const POSITION_CATEGORIES: readonly Category[] = [
-  { name: "Hitting for Power", skills: ["Overall power"], weight: 0.3 },
-  { name: "Hitting for Contact", skills: ["Overall contact"], weight: 0.3 },
+  {
+    name: "Hitting for Power",
+    skills: ["Overall power"],
+    weight: 0.3,
+    slider: { skill: "Overall power", minLabel: "No power", maxLabel: "Extreme power" },
+  },
+  {
+    name: "Hitting for Contact",
+    skills: ["Overall contact"],
+    weight: 0.3,
+    slider: { skill: "Overall contact", minLabel: "Bad", maxLabel: "Elite" },
+  },
   {
     name: "Defense",
     skills: ["Positioning", "Glovework", "Range", "Hands", "Footwork", "Arm strength"],
@@ -42,9 +59,24 @@ export const POSITION_CATEGORIES: readonly Category[] = [
 // Velocity combines manually-entered speeds (fastball rating + speed-gap
 // rating, see scoring.ts) with a 1-5 tunneling score.
 export const PITCHER_CATEGORIES: readonly Category[] = [
-  { name: "Velocity", skills: ["Tunneling"], weight: 0.35 },
-  { name: "Movement", skills: ["Overall movement"], weight: 0.25 },
-  { name: "Command", skills: ["Overall command"], weight: 0.15 },
+  {
+    name: "Velocity",
+    skills: ["Tunneling"],
+    weight: 0.35,
+    slider: { skill: "Tunneling", minLabel: "Bad", maxLabel: "Elite" },
+  },
+  {
+    name: "Movement",
+    skills: ["Overall movement"],
+    weight: 0.25,
+    slider: { skill: "Overall movement", minLabel: "Bad", maxLabel: "Elite" },
+  },
+  {
+    name: "Command",
+    skills: ["Overall command"],
+    weight: 0.15,
+    slider: { skill: "Overall command", minLabel: "Bad", maxLabel: "Elite" },
+  },
   {
     name: "Mental",
     skills: ["Response to failure", "Clutch performance", "Confidence", "Softball IQ", "Competitiveness"],

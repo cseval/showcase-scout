@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { RequireAuth } from "@/components/AuthProvider";
 import { db, eventPath } from "@/lib/firebase";
-import { fmt, fmt80, playerLabel } from "@/lib/scoring";
+import { fiveToSlider, fmt80, playerLabel } from "@/lib/scoring";
 import type { Evaluation } from "@/lib/types";
 
 const PIN_KEY = "directorPin";
@@ -27,6 +27,9 @@ type Board = {
 
 const mean = (nums: number[]): number | null =>
   nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null;
+
+// Slider categories display on the 1-10 scale coaches enter (stored 1-5).
+const fmt10 = (v: number | null): string => (v == null ? "—" : fiveToSlider(v).toFixed(1));
 
 function buildBoards(evals: Evaluation[]): Board[] {
   // Aggregate per player+rubric.
@@ -103,11 +106,11 @@ function buildBoards(evals: Evaluation[]): Board[] {
     },
     {
       title: "Hitting Power",
-      subtitle: "Average power score (1–5)",
+      subtitle: "Average power score (1–10)",
       rows: top10(
         hitters.map((h) => ({
           key: h.key, label: h.label, team: h.team,
-          value: fmt(h.catAvg("Hitting for Power")),
+          value: fmt10(h.catAvg("Hitting for Power")),
           sort: h.catAvg("Hitting for Power"),
         }))
       ),
@@ -125,22 +128,22 @@ function buildBoards(evals: Evaluation[]): Board[] {
     },
     {
       title: "Hitting Contact",
-      subtitle: "Average contact score (1–5)",
+      subtitle: "Average contact score (1–10)",
       rows: top10(
         hitters.map((h) => ({
           key: h.key, label: h.label, team: h.team,
-          value: fmt(h.catAvg("Hitting for Contact")),
+          value: fmt10(h.catAvg("Hitting for Contact")),
           sort: h.catAvg("Hitting for Contact"),
         }))
       ),
     },
     {
       title: "Pitching Movement",
-      subtitle: "Average movement score (1–5)",
+      subtitle: "Average movement score (1–10)",
       rows: top10(
         pitchers.map((p) => ({
           key: p.key, label: p.label, team: p.team,
-          value: fmt(p.catAvg("Movement")),
+          value: fmt10(p.catAvg("Movement")),
           sort: p.catAvg("Movement"),
         }))
       ),
