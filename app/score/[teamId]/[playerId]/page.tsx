@@ -106,6 +106,11 @@ function ScoreScreen() {
     setScores({}); // different rubric — start clean
     setHighMphStr("");
     setLowMphStr("");
+    // An evaluation's rubric is fixed: switching while editing detaches into a
+    // NEW evaluation for the other role instead of converting the saved one.
+    if (editId) {
+      router.replace(`/score/${teamId}/${playerId}`, { scroll: false });
+    }
   };
 
   const highMph = parseMph(highMphStr);
@@ -253,8 +258,9 @@ function ScoreScreen() {
               </button>
             </div>
             <div className="form-hint">
-              Score the same player separately under each rubric — switching clears
-              unsaved scores.
+              {editId
+                ? "Switching starts a new evaluation for her other role — this saved one stays as is."
+                : "Score the same player separately under each rubric — switching clears unsaved scores."}
             </div>
           </div>
         </div>
