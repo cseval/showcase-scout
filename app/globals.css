@@ -106,6 +106,40 @@ body {
 }
 .appbar .help-btn:hover { background: rgba(255, 255, 255, 0.12); }
 
+/* Welcome (intro video) page */
+.welcome-page { padding-top: 36px; text-align: center; }
+.welcome-page .welcome-logo { display: block; margin: 0 auto 10px; height: auto; }
+.welcome-title {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--navy-800);
+  margin: 0;
+}
+.welcome-event {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--gold);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin: 4px 0 20px;
+}
+.welcome-video {
+  background: var(--navy-900);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+.welcome-video iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: none;
+}
+.welcome-caption { font-size: 13px; color: var(--text-secondary); margin: 10px 0 20px; }
+
 /* Help sheet + welcome card */
 .help-item { font-size: 14px; color: var(--text-secondary); margin-bottom: 12px; line-height: 1.45; }
 .help-item strong { display: block; color: var(--text-primary); font-size: 14px; margin-bottom: 2px; }

@@ -49,6 +49,9 @@ function HelpSheet({ onClose }: { onClose: () => void }) {
           up top until they do).
         </div>
         <div className="modal-actions">
+          <a className="btn btn-secondary" href="/welcome" style={{ textDecoration: "none" }}>
+            Watch the intro
+          </a>
           <button className="btn btn-primary" onClick={onClose}>
             Got it
           </button>
