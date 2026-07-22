@@ -160,20 +160,23 @@ function CoachesScreen() {
     });
   }, []);
 
-  const rows = useMemo(() => buildCoachRows(evals), [evals]);
+  // Voided evaluations are excluded from every calibration statistic.
+  const activeEvals = useMemo(() => evals.filter((e) => e.voided !== true), [evals]);
+
+  const rows = useMemo(() => buildCoachRows(activeEvals), [activeEvals]);
 
   const sharedPlayers = useMemo(() => {
     const m = new Map<string, Set<string>>();
-    for (const e of evals) {
+    for (const e of activeEvals) {
       const key = `${e.playerId}_${e.playerType}`;
       (m.get(key) ?? m.set(key, new Set()).get(key)!).add(e.coachId);
     }
     return [...m.values()].filter((s) => s.size > 1).length;
-  }, [evals]);
+  }, [activeEvals]);
 
   const grand = useMemo(
-    () => (evals.length ? mean(evals.map((e) => e.composite)) : 0),
-    [evals]
+    () => (activeEvals.length ? mean(activeEvals.map((e) => e.composite)) : 0),
+    [activeEvals]
   );
 
   return (
@@ -189,7 +192,7 @@ function CoachesScreen() {
           this does not change any rankings or stored grades.
         </div>
 
-        {evals.length === 0 ? (
+        {activeEvals.length === 0 ? (
           <div className="card">
             <div className="empty-state">
               No evaluations yet — coach calibration fills in as coaches score.

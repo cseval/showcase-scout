@@ -25,9 +25,11 @@ import type { Evaluation, Player } from "@/lib/types";
 const PIN_KEY = "directorPin";
 
 type CoachEval = {
+  id: string; // evaluation doc id — used to void/restore this exact eval
   coachName: string;
   coachCollege: string;
   composite: number;
+  voided: boolean;
 };
 
 type RollupRow = {
@@ -38,10 +40,10 @@ type RollupRow = {
   playerNumber: string | null;
   playerName: string | null;
   playerType: PlayerType;
-  count: number;
-  skillCount: number; // total skill scores across this row's evaluations
-  avgComposite: number;
-  coaches: CoachEval[]; // one entry per evaluation, highest grade first
+  count: number; // active (non-voided) evaluations
+  skillCount: number; // total skill scores across active evaluations
+  avgComposite: number | null; // null when every eval in the row is voided
+  coaches: CoachEval[]; // one entry per evaluation (voided included), active first
 };
 
 const countSkills = (scores: Evaluation["scores"]): number =>
@@ -161,15 +163,21 @@ function DirectorScreen({ pin }: { pin: string }) {
         skillCount: 0,
         coaches: [],
       });
-      entry.comps.push(e.composite);
-      entry.count += 1;
-      entry.skillCount += countSkills(e.scores);
+      const voided = e.voided === true;
       entry.coaches.push({
+        id: e.id,
         coachName: e.coachName,
         coachCollege: e.coachCollege,
         composite: e.composite,
+        voided,
       });
-      entry.latest = e;
+      // Voided evals are listed for restore but excluded from all grade math.
+      if (!voided) {
+        entry.comps.push(e.composite);
+        entry.count += 1;
+        entry.skillCount += countSkills(e.scores);
+        entry.latest = e; // prefer an active eval for the denormalized name/number
+      }
     }
     return Object.entries(map)
       .map(([key, r]) => ({
@@ -182,10 +190,17 @@ function DirectorScreen({ pin }: { pin: string }) {
         playerType: r.latest.playerType,
         count: r.count,
         skillCount: r.skillCount,
-        avgComposite: r.comps.reduce((a, b) => a + b, 0) / r.comps.length,
-        coaches: r.coaches.slice().sort((a, b) => b.composite - a.composite),
+        avgComposite: r.comps.length
+          ? r.comps.reduce((a, b) => a + b, 0) / r.comps.length
+          : null,
+        // Active evals first (by grade), voided ones sink to the bottom.
+        coaches: r.coaches
+          .slice()
+          .sort((a, b) =>
+            a.voided === b.voided ? b.composite - a.composite : a.voided ? 1 : -1
+          ),
       }))
-      .sort((a, b) => b.avgComposite - a.avgComposite);
+      .sort((a, b) => (b.avgComposite ?? -Infinity) - (a.avgComposite ?? -Infinity));
   }, [evals]);
 
   const visibleRollup = useMemo(
@@ -200,6 +215,28 @@ function DirectorScreen({ pin }: { pin: string }) {
       else next.add(key);
       return next;
     });
+
+  // Soft-void or restore a single evaluation. The onSnapshot listener refreshes
+  // the UI once the write lands, so no local state juggling is needed.
+  const setVoided = async (evalId: string, voided: boolean) => {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/void-eval", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-director-pin": pin },
+        body: JSON.stringify({ evalId, voided }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error ?? `Request failed (${res.status})`);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not update the evaluation.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const toggleSelect = (row: RollupRow) => {
     if (!user) return;
@@ -389,7 +426,9 @@ function DirectorScreen({ pin }: { pin: string }) {
                     onClick={() => toggleExpand(r.key)}
                     aria-expanded={expanded.has(r.key)}
                   >
-                    {expanded.has(r.key) ? "Hide evaluations" : `Evaluations (${r.count})`}
+                    {expanded.has(r.key)
+                      ? "Hide evaluations"
+                      : `Evaluations (${r.coaches.length})`}
                   </button>
                   <button className="btn btn-secondary btn-sm" onClick={() => openMerge(r)}>
                     Merge
@@ -399,25 +438,51 @@ function DirectorScreen({ pin }: { pin: string }) {
                   </button>
                 </div>
                 {expanded.has(r.key) && (
-                  <div style={{ marginTop: 8, display: "grid", gap: 6 }}>
-                    {r.coaches.map((c, j) => (
+                  <div style={{ marginTop: 8, display: "grid", gap: 8 }}>
+                    {r.coaches.map((c) => (
                       <div
-                        key={j}
+                        key={c.id}
                         style={{
                           display: "flex",
                           justifyContent: "space-between",
+                          alignItems: "center",
                           gap: 8,
                           fontSize: 13,
+                          opacity: c.voided ? 0.55 : 1,
                         }}
                       >
-                        <span>
+                        <span style={{ textDecoration: c.voided ? "line-through" : "none" }}>
                           <span style={{ fontWeight: 600 }}>{c.coachName || "—"}</span>
                           <span style={{ color: "var(--text-secondary)" }}>
                             {" · "}
                             {c.coachCollege || "—"}
                           </span>
                         </span>
-                        <span className="mono">{fmt80(c.composite)}</span>
+                        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                          <span
+                            className="mono"
+                            style={{ textDecoration: c.voided ? "line-through" : "none" }}
+                          >
+                            {fmt80(c.composite)}
+                          </span>
+                          {c.voided ? (
+                            <button
+                              className="btn btn-secondary btn-sm"
+                              disabled={busy}
+                              onClick={() => setVoided(c.id, false)}
+                            >
+                              Restore
+                            </button>
+                          ) : (
+                            <button
+                              className="btn btn-danger btn-sm"
+                              disabled={busy}
+                              onClick={() => setVoided(c.id, true)}
+                            >
+                              Void
+                            </button>
+                          )}
+                        </span>
                       </div>
                     ))}
                   </div>
@@ -483,7 +548,17 @@ function DirectorScreen({ pin }: { pin: string }) {
                       <td>
                         <TypeBadge type={r.playerType} short />
                       </td>
-                      <td className="mono">{r.count}</td>
+                      <td
+                        className="mono"
+                        title={
+                          r.coaches.length > r.count
+                            ? `${r.coaches.length - r.count} voided`
+                            : undefined
+                        }
+                      >
+                        {r.count}
+                        {r.coaches.length > r.count ? "*" : ""}
+                      </td>
                       <td className="mono">{r.skillCount}</td>
                       <td className="mono">{fmt80(r.avgComposite)}</td>
                       <td style={{ whiteSpace: "nowrap" }}>
@@ -518,21 +593,81 @@ function DirectorScreen({ pin }: { pin: string }) {
                           >
                             <span style={{ minWidth: 200 }}>Coach</span>
                             <span style={{ flex: 1 }}>School</span>
-                            <span>Grade</span>
+                            <span style={{ width: 56, textAlign: "right" }}>Grade</span>
+                            <span style={{ width: 84 }} />
                           </div>
-                          <div style={{ display: "grid", gap: 4 }}>
-                            {r.coaches.map((c, j) => (
+                          <div style={{ display: "grid", gap: 6 }}>
+                            {r.coaches.map((c) => (
                               <div
-                                key={j}
-                                style={{ display: "flex", gap: 12, fontSize: 13 }}
+                                key={c.id}
+                                style={{
+                                  display: "flex",
+                                  gap: 12,
+                                  fontSize: 13,
+                                  alignItems: "center",
+                                  opacity: c.voided ? 0.55 : 1,
+                                }}
                               >
-                                <span style={{ minWidth: 200, fontWeight: 600 }}>
+                                <span
+                                  style={{
+                                    minWidth: 200,
+                                    fontWeight: 600,
+                                    textDecoration: c.voided ? "line-through" : "none",
+                                  }}
+                                >
                                   {c.coachName || "—"}
+                                  {c.voided && (
+                                    <span
+                                      style={{
+                                        marginLeft: 6,
+                                        fontWeight: 400,
+                                        fontStyle: "italic",
+                                        textDecoration: "none",
+                                        color: "var(--text-secondary)",
+                                      }}
+                                    >
+                                      voided
+                                    </span>
+                                  )}
                                 </span>
-                                <span style={{ flex: 1, color: "var(--text-secondary)" }}>
+                                <span
+                                  style={{
+                                    flex: 1,
+                                    color: "var(--text-secondary)",
+                                    textDecoration: c.voided ? "line-through" : "none",
+                                  }}
+                                >
                                   {c.coachCollege || "—"}
                                 </span>
-                                <span className="mono">{fmt80(c.composite)}</span>
+                                <span
+                                  className="mono"
+                                  style={{
+                                    width: 56,
+                                    textAlign: "right",
+                                    textDecoration: c.voided ? "line-through" : "none",
+                                  }}
+                                >
+                                  {fmt80(c.composite)}
+                                </span>
+                                <span style={{ width: 84, textAlign: "right" }}>
+                                  {c.voided ? (
+                                    <button
+                                      className="btn btn-secondary btn-sm"
+                                      disabled={busy}
+                                      onClick={() => setVoided(c.id, false)}
+                                    >
+                                      Restore
+                                    </button>
+                                  ) : (
+                                    <button
+                                      className="btn btn-danger btn-sm"
+                                      disabled={busy}
+                                      onClick={() => setVoided(c.id, true)}
+                                    >
+                                      Void
+                                    </button>
+                                  )}
+                                </span>
                               </div>
                             ))}
                           </div>

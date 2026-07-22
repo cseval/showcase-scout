@@ -47,6 +47,7 @@ export async function GET(request: Request) {
 
   for (const doc of snap.docs) {
     const e = doc.data();
+    if (e.voided === true) continue; // voided evals are excluded from export
     const createdDate = e.createdAt?.toDate?.();
     const createdAt = createdDate ? formatMountain(createdDate) : "";
     const scores: Record<string, Record<string, number>> = e.scores ?? {};
