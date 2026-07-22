@@ -18,6 +18,17 @@ export const playerCreateSchema = z
     message: "At least one of jerseyNumber or name is required",
   });
 
+export const renamePlayerRequestSchema = z
+  .object({
+    teamId: z.string().min(1),
+    playerId: z.string().min(1),
+    jerseyNumber: z.string().trim().nullable(),
+    name: z.string().trim().nullable(),
+  })
+  .refine((p) => (p.jerseyNumber ?? "") !== "" || (p.name ?? "") !== "", {
+    message: "At least one of jerseyNumber or name is required",
+  });
+
 export const mergeRequestSchema = z.object({
   teamId: z.string().min(1),
   losingPlayerId: z.string().min(1),

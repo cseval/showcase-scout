@@ -130,6 +130,9 @@ function DirectorScreen({ pin }: { pin: string }) {
   const [mergeCandidates, setMergeCandidates] = useState<Player[] | null>(null);
   const [mergeTarget, setMergeTarget] = useState<string>("");
   const [deleteRow, setDeleteRow] = useState<RollupRow | null>(null);
+  const [editRow, setEditRow] = useState<RollupRow | null>(null);
+  const [editNum, setEditNum] = useState("");
+  const [editName, setEditName] = useState("");
 
   useEffect(() => {
     return onSnapshot(collection(db, eventPath("evaluations")), (snap) => {
@@ -291,6 +294,49 @@ function DirectorScreen({ pin }: { pin: string }) {
     }
   };
 
+  const openEdit = (row: RollupRow) => {
+    setEditRow(row);
+    setEditNum(row.playerNumber ?? "");
+    setEditName(row.playerName ?? "");
+    setError("");
+  };
+
+  // Fixes the player's number/name and rolls it onto every evaluation for
+  // them (both rubrics, every coach) — same cascade the roster page's own
+  // "Edit" uses, just reachable from the director rollup too.
+  const doEdit = async () => {
+    if (!editRow) return;
+    const jerseyNumber = editNum.trim() || null;
+    const name = editName.trim() || null;
+    if (!jerseyNumber && !name) {
+      setError("At least one of number or name is required.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/rename-player", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          teamId: editRow.teamId,
+          playerId: editRow.playerId,
+          jerseyNumber,
+          name,
+        }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error ?? `Request failed (${res.status})`);
+      }
+      setEditRow(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save changes.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const doDelete = async () => {
     if (!deleteRow) return;
     setBusy(true);
@@ -430,6 +476,9 @@ function DirectorScreen({ pin }: { pin: string }) {
                       ? "Hide evaluations"
                       : `Evaluations (${r.coaches.length})`}
                   </button>
+                  <button className="btn btn-secondary btn-sm" onClick={() => openEdit(r)}>
+                    Edit
+                  </button>
                   <button className="btn btn-secondary btn-sm" onClick={() => openMerge(r)}>
                     Merge
                   </button>
@@ -562,6 +611,13 @@ function DirectorScreen({ pin }: { pin: string }) {
                       <td className="mono">{r.skillCount}</td>
                       <td className="mono">{fmt80(r.avgComposite)}</td>
                       <td style={{ whiteSpace: "nowrap" }}>
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          style={{ marginRight: 6 }}
+                          onClick={() => openEdit(r)}
+                        >
+                          Edit
+                        </button>
                         <button
                           className="btn btn-secondary btn-sm"
                           style={{ marginRight: 6 }}
@@ -735,6 +791,55 @@ function DirectorScreen({ pin }: { pin: string }) {
                 onClick={doMerge}
               >
                 {busy ? "Merging…" : "Merge"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {editRow && (
+        <div className="modal-overlay" onClick={() => !busy && setEditRow(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h2>Fix number or name</h2>
+            <p style={{ fontSize: 14, color: "var(--text-secondary)", marginTop: 0 }}>
+              Updates every evaluation already saved for{" "}
+              <strong>
+                {playerLabel({ jerseyNumber: editRow.playerNumber, name: editRow.playerName }) ||
+                  "this player"}
+              </strong>{" "}
+              ({editRow.teamName}), from every coach.
+            </p>
+            <div style={{ display: "flex", gap: 10 }}>
+              <div className="form-group" style={{ width: 90 }}>
+                <label htmlFor="editNum">Number</label>
+                <input
+                  id="editNum"
+                  value={editNum}
+                  onChange={(e) => setEditNum(e.target.value)}
+                  placeholder="—"
+                  inputMode="numeric"
+                />
+              </div>
+              <div className="form-group" style={{ flex: 1 }}>
+                <label htmlFor="editName">Name</label>
+                <input
+                  id="editName"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  placeholder="If known"
+                />
+              </div>
+            </div>
+            <div className="modal-actions">
+              <button
+                className="btn btn-secondary"
+                disabled={busy}
+                onClick={() => setEditRow(null)}
+              >
+                Cancel
+              </button>
+              <button className="btn btn-primary" disabled={busy} onClick={doEdit}>
+                {busy ? "Saving…" : "Save"}
               </button>
             </div>
           </div>

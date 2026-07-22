@@ -38,6 +38,12 @@ function RosterScreen() {
   const [newType, setNewType] = useState<PlayerType>("position");
   const [toast, setToast] = useState("");
 
+  const [editingPlayer, setEditingPlayer] = useState<Player | null>(null);
+  const [editNum, setEditNum] = useState("");
+  const [editName, setEditName] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState("");
+
   // Toast after saving an evaluation (passed back via ?saved=).
   useEffect(() => {
     const saved = searchParams.get("saved");
@@ -119,6 +125,46 @@ function RosterScreen() {
     router.push(`/score/${teamId}/${playerRef.id}`);
   };
 
+  const openEdit = (p: Player) => {
+    setEditingPlayer(p);
+    setEditNum(p.jerseyNumber ?? "");
+    setEditName(p.name ?? "");
+    setEditError("");
+  };
+
+  const closeEdit = () => {
+    if (editSaving) return;
+    setEditingPlayer(null);
+  };
+
+  const saveEdit = async () => {
+    if (!editingPlayer) return;
+    const jerseyNumber = editNum.trim() || null;
+    const name = editName.trim() || null;
+    if (!jerseyNumber && !name) {
+      setEditError("At least one of number or name is required.");
+      return;
+    }
+    setEditSaving(true);
+    setEditError("");
+    try {
+      const res = await fetch("/api/rename-player", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ teamId, playerId: editingPlayer.id, jerseyNumber, name }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error || "Failed to save changes");
+      }
+      setEditingPlayer(null);
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : "Failed to save changes");
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
   return (
     <>
       <AppBar sub={team?.name} onBack={() => router.push("/teams")} />
@@ -187,6 +233,7 @@ function RosterScreen() {
                 player={p}
                 evalCount={evalCounts[p.id] ?? 0}
                 onClick={() => router.push(`/score/${teamId}/${p.id}`)}
+                onEdit={() => openEdit(p)}
               />
             ))}
           </div>
@@ -210,6 +257,47 @@ function RosterScreen() {
                 <span className="badge badge-success">{fmt80(e.composite)}</span>
               </button>
             ))}
+          </div>
+        )}
+
+        {editingPlayer && (
+          <div className="modal-overlay" onClick={closeEdit}>
+            <div className="modal" onClick={(e) => e.stopPropagation()}>
+              <h2>Fix number or name</h2>
+              <div className="form-hint" style={{ marginTop: -4 }}>
+                Updates every evaluation already saved for this player, from every coach.
+              </div>
+              <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
+                <div className="form-group" style={{ width: 90 }}>
+                  <label htmlFor="editNum">Number</label>
+                  <input
+                    id="editNum"
+                    value={editNum}
+                    onChange={(e) => setEditNum(e.target.value)}
+                    placeholder="—"
+                    inputMode="numeric"
+                  />
+                </div>
+                <div className="form-group" style={{ flex: 1 }}>
+                  <label htmlFor="editName">Name</label>
+                  <input
+                    id="editName"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    placeholder="If known"
+                  />
+                </div>
+              </div>
+              {editError && <div className="status-note status-note-error">{editError}</div>}
+              <div className="modal-actions">
+                <button className="btn btn-secondary" onClick={closeEdit} disabled={editSaving}>
+                  Cancel
+                </button>
+                <button className="btn btn-primary" onClick={saveEdit} disabled={editSaving}>
+                  {editSaving ? "Saving…" : "Save"}
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </div>
