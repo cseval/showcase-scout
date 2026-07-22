@@ -29,6 +29,11 @@ export const deletePlayerRequestSchema = z.object({
   playerId: z.string().min(1),
 });
 
+export const voidEvalRequestSchema = z.object({
+  evalId: z.string().min(1),
+  voided: z.boolean(),
+});
+
 export const evaluationCreateSchema = z.object({
   teamId: z.string().min(1),
   teamName: z.string().min(1),

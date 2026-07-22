@@ -41,6 +41,7 @@ function buildBoards(evals: Evaluation[]): Board[] {
   };
   const byKey: Record<string, Agg> = {};
   for (const e of evals) {
+    if (e.voided === true) continue; // voided evals never reach the leaderboards
     const key = `${e.playerId}_${e.playerType}`;
     const agg = (byKey[key] ??= { latest: e, composites: [], catSums: {}, highMphs: [] });
     agg.latest = e;

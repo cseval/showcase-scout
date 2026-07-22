@@ -37,6 +37,11 @@ export type Evaluation = {
   composite: number; // weighted, 80-point scale
   notes: string;
   createdAt: Timestamp | null;
+  // Soft-void: a director can exclude an evaluation from all rankings,
+  // averages, and export while keeping it in the database (restorable).
+  // Undefined on legacy docs = not voided.
+  voided?: boolean;
+  voidedAt?: Timestamp | null;
 };
 
 export type Selection = {
