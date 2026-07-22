@@ -273,6 +273,13 @@ function DirectorScreen({ pin }: { pin: string }) {
               Leaderboards
             </button>
             <button
+              className="btn btn-secondary btn-sm"
+              disabled={evals.length === 0}
+              onClick={() => router.push("/director/coaches")}
+            >
+              Coach calibration
+            </button>
+            <button
               className="btn btn-primary btn-sm"
               disabled={evals.length === 0}
               onClick={exportCSV}
