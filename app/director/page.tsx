@@ -12,7 +12,7 @@ import {
   where,
 } from "firebase/firestore";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import AppBar from "@/components/AppBar";
 import { RequireAuth, useAuth } from "@/components/AuthProvider";
 import { TypeBadge } from "@/components/Badge";
@@ -23,6 +23,12 @@ import { fmt80, playerLabel } from "@/lib/scoring";
 import type { Evaluation, Player } from "@/lib/types";
 
 const PIN_KEY = "directorPin";
+
+type CoachEval = {
+  coachName: string;
+  coachCollege: string;
+  composite: number;
+};
 
 type RollupRow = {
   key: string; // `${playerId}_${playerType}` — a player scored under both rubrics gets two rows
@@ -35,6 +41,7 @@ type RollupRow = {
   count: number;
   skillCount: number; // total skill scores across this row's evaluations
   avgComposite: number;
+  coaches: CoachEval[]; // one entry per evaluation, highest grade first
 };
 
 const countSkills = (scores: Evaluation["scores"]): number =>
@@ -112,6 +119,7 @@ function DirectorScreen({ pin }: { pin: string }) {
 
   const [evals, setEvals] = useState<Evaluation[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [hideSingle, setHideSingle] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -136,14 +144,31 @@ function DirectorScreen({ pin }: { pin: string }) {
   const rollup = useMemo<RollupRow[]>(() => {
     const map: Record<
       string,
-      { comps: number[]; latest: Evaluation; count: number; skillCount: number }
+      {
+        comps: number[];
+        latest: Evaluation;
+        count: number;
+        skillCount: number;
+        coaches: CoachEval[];
+      }
     > = {};
     for (const e of evals) {
       const key = `${e.playerId}_${e.playerType}`;
-      const entry = (map[key] ??= { comps: [], latest: e, count: 0, skillCount: 0 });
+      const entry = (map[key] ??= {
+        comps: [],
+        latest: e,
+        count: 0,
+        skillCount: 0,
+        coaches: [],
+      });
       entry.comps.push(e.composite);
       entry.count += 1;
       entry.skillCount += countSkills(e.scores);
+      entry.coaches.push({
+        coachName: e.coachName,
+        coachCollege: e.coachCollege,
+        composite: e.composite,
+      });
       entry.latest = e;
     }
     return Object.entries(map)
@@ -158,6 +183,7 @@ function DirectorScreen({ pin }: { pin: string }) {
         count: r.count,
         skillCount: r.skillCount,
         avgComposite: r.comps.reduce((a, b) => a + b, 0) / r.comps.length,
+        coaches: r.coaches.slice().sort((a, b) => b.composite - a.composite),
       }))
       .sort((a, b) => b.avgComposite - a.avgComposite);
   }, [evals]);
@@ -166,6 +192,14 @@ function DirectorScreen({ pin }: { pin: string }) {
     () => (hideSingle ? rollup.filter((r) => r.count >= 2) : rollup),
     [rollup, hideSingle]
   );
+
+  const toggleExpand = (key: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
 
   const toggleSelect = (row: RollupRow) => {
     if (!user) return;
@@ -350,6 +384,13 @@ function DirectorScreen({ pin }: { pin: string }) {
                   </span>
                 </div>
                 <div className="rc-actions">
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => toggleExpand(r.key)}
+                    aria-expanded={expanded.has(r.key)}
+                  >
+                    {expanded.has(r.key) ? "Hide evaluations" : `Evaluations (${r.count})`}
+                  </button>
                   <button className="btn btn-secondary btn-sm" onClick={() => openMerge(r)}>
                     Merge
                   </button>
@@ -357,6 +398,30 @@ function DirectorScreen({ pin }: { pin: string }) {
                     Delete
                   </button>
                 </div>
+                {expanded.has(r.key) && (
+                  <div style={{ marginTop: 8, display: "grid", gap: 6 }}>
+                    {r.coaches.map((c, j) => (
+                      <div
+                        key={j}
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          gap: 8,
+                          fontSize: 13,
+                        }}
+                      >
+                        <span>
+                          <span style={{ fontWeight: 600 }}>{c.coachName || "—"}</span>
+                          <span style={{ color: "var(--text-secondary)" }}>
+                            {" · "}
+                            {c.coachCollege || "—"}
+                          </span>
+                        </span>
+                        <span className="mono">{fmt80(c.composite)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -380,7 +445,8 @@ function DirectorScreen({ pin }: { pin: string }) {
                 </thead>
                 <tbody>
                   {visibleRollup.map((r, i) => (
-                    <tr key={r.key}>
+                    <Fragment key={r.key}>
+                    <tr>
                       <td className="mono">{i + 1}</td>
                       <td>
                         <input
@@ -392,6 +458,23 @@ function DirectorScreen({ pin }: { pin: string }) {
                         />
                       </td>
                       <td style={{ fontWeight: 600 }}>
+                        <button
+                          onClick={() => toggleExpand(r.key)}
+                          aria-expanded={expanded.has(r.key)}
+                          aria-label={
+                            expanded.has(r.key) ? "Hide evaluations" : "Show evaluations"
+                          }
+                          style={{
+                            background: "none",
+                            border: "none",
+                            cursor: "pointer",
+                            padding: "0 6px 0 0",
+                            color: "var(--text-secondary)",
+                            font: "inherit",
+                          }}
+                        >
+                          {expanded.has(r.key) ? "▾" : "▸"}
+                        </button>
                         {playerLabel({ jerseyNumber: r.playerNumber, name: r.playerName }) || "—"}
                       </td>
                       <td style={{ fontSize: 13, color: "var(--text-secondary)" }}>
@@ -419,6 +502,44 @@ function DirectorScreen({ pin }: { pin: string }) {
                         </button>
                       </td>
                     </tr>
+                    {expanded.has(r.key) && (
+                      <tr>
+                        <td colSpan={9} style={{ padding: "6px 14px 12px 40px" }}>
+                          <div
+                            style={{
+                              display: "flex",
+                              gap: 12,
+                              fontSize: 11,
+                              textTransform: "uppercase",
+                              letterSpacing: ".04em",
+                              color: "var(--text-secondary)",
+                              marginBottom: 4,
+                            }}
+                          >
+                            <span style={{ minWidth: 200 }}>Coach</span>
+                            <span style={{ flex: 1 }}>School</span>
+                            <span>Grade</span>
+                          </div>
+                          <div style={{ display: "grid", gap: 4 }}>
+                            {r.coaches.map((c, j) => (
+                              <div
+                                key={j}
+                                style={{ display: "flex", gap: 12, fontSize: 13 }}
+                              >
+                                <span style={{ minWidth: 200, fontWeight: 600 }}>
+                                  {c.coachName || "—"}
+                                </span>
+                                <span style={{ flex: 1, color: "var(--text-secondary)" }}>
+                                  {c.coachCollege || "—"}
+                                </span>
+                                <span className="mono">{fmt80(c.composite)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
