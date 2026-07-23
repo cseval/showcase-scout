@@ -206,6 +206,7 @@ body {
 .form-group { margin-bottom: 12px; }
 .form-group label { display: block; font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 5px; }
 .form-group input,
+.form-group select,
 .form-group textarea,
 .filters input {
   width: 100%;
@@ -218,8 +219,9 @@ body {
   padding: 9px 11px;
   background: var(--white);
 }
-.form-group input:hover, .filters input:hover { background: var(--cream); }
+.form-group input:hover, .form-group select:hover, .filters input:hover { background: var(--cream); }
 .form-group input:focus,
+.form-group select:focus,
 .form-group textarea:focus,
 .filters input:focus {
   outline: none;

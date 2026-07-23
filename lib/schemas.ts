@@ -29,6 +29,12 @@ export const renamePlayerRequestSchema = z
     message: "At least one of jerseyNumber or name is required",
   });
 
+export const changeTeamRequestSchema = z.object({
+  teamId: z.string().min(1),
+  playerId: z.string().min(1),
+  newTeamId: z.string().min(1),
+});
+
 export const mergeRequestSchema = z.object({
   teamId: z.string().min(1),
   losingPlayerId: z.string().min(1),

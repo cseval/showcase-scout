@@ -6,6 +6,7 @@ import {
   doc,
   getDocs,
   onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -20,7 +21,7 @@ import StatCard from "@/components/StatCard";
 import { db, eventPath } from "@/lib/firebase";
 import type { PlayerType } from "@/lib/metrics";
 import { fmt80, playerLabel } from "@/lib/scoring";
-import type { Evaluation, Player } from "@/lib/types";
+import type { Evaluation, Player, Team } from "@/lib/types";
 
 const PIN_KEY = "directorPin";
 
@@ -130,9 +131,11 @@ function DirectorScreen({ pin }: { pin: string }) {
   const [mergeCandidates, setMergeCandidates] = useState<Player[] | null>(null);
   const [mergeTarget, setMergeTarget] = useState<string>("");
   const [deleteRow, setDeleteRow] = useState<RollupRow | null>(null);
+  const [teams, setTeams] = useState<Team[]>([]);
   const [editRow, setEditRow] = useState<RollupRow | null>(null);
   const [editNum, setEditNum] = useState("");
   const [editName, setEditName] = useState("");
+  const [editTeamId, setEditTeamId] = useState("");
 
   useEffect(() => {
     return onSnapshot(collection(db, eventPath("evaluations")), (snap) => {
@@ -143,6 +146,13 @@ function DirectorScreen({ pin }: { pin: string }) {
   useEffect(() => {
     return onSnapshot(collection(db, eventPath("selections")), (snap) => {
       setSelected(new Set(snap.docs.map((d) => d.id)));
+    });
+  }, []);
+
+  useEffect(() => {
+    const q = query(collection(db, eventPath("teams")), orderBy("name"));
+    return onSnapshot(q, (snap) => {
+      setTeams(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Team));
     });
   }, []);
 
@@ -298,12 +308,15 @@ function DirectorScreen({ pin }: { pin: string }) {
     setEditRow(row);
     setEditNum(row.playerNumber ?? "");
     setEditName(row.playerName ?? "");
+    setEditTeamId(row.teamId);
     setError("");
   };
 
   // Fixes the player's number/name and rolls it onto every evaluation for
   // them (both rubrics, every coach) — same cascade the roster page's own
-  // "Edit" uses, just reachable from the director rollup too.
+  // "Edit" uses, just reachable from the director rollup too. Team
+  // reassignment is director-only (PIN-gated), so it runs as a separate,
+  // gated request before the ungated number/name update.
   const doEdit = async () => {
     if (!editRow) return;
     const jerseyNumber = editNum.trim() || null;
@@ -315,11 +328,29 @@ function DirectorScreen({ pin }: { pin: string }) {
     setBusy(true);
     setError("");
     try {
+      let teamId = editRow.teamId;
+      if (editTeamId !== editRow.teamId) {
+        const res = await fetch("/api/change-team", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-director-pin": pin },
+          body: JSON.stringify({
+            teamId: editRow.teamId,
+            playerId: editRow.playerId,
+            newTeamId: editTeamId,
+          }),
+        });
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          throw new Error(body.error ?? `Team change failed (${res.status})`);
+        }
+        teamId = editTeamId;
+      }
+
       const res = await fetch("/api/rename-player", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          teamId: editRow.teamId,
+          teamId,
           playerId: editRow.playerId,
           jerseyNumber,
           name,
@@ -829,6 +860,25 @@ function DirectorScreen({ pin }: { pin: string }) {
                   placeholder="If known"
                 />
               </div>
+            </div>
+            <div className="form-group">
+              <label htmlFor="editTeam">Team</label>
+              <select
+                id="editTeam"
+                value={editTeamId}
+                onChange={(e) => setEditTeamId(e.target.value)}
+              >
+                {teams.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+              {editTeamId !== editRow.teamId && (
+                <div className="form-hint">
+                  Moves the player and all of their evaluations to this team.
+                </div>
+              )}
             </div>
             <div className="modal-actions">
               <button
